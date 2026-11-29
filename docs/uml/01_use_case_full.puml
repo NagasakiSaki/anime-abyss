@@ -1,0 +1,61 @@
+@startuml 01_use_case_full
+left to right direction
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam monochrome true
+
+title Anime Abyss 完整系统用例图（UC01–UC15）
+
+actor "访客\n(Guest)" as Guest
+actor "注册用户\n(RegisteredUser)" as User
+actor "管理员\n(Administrator)" as Admin
+
+Guest <|-- User
+User <|-- Admin
+
+rectangle "Anime Abyss 动画受众广度与偏好分析系统" {
+  usecase "UC01 注册账户" as UC01
+  usecase "UC02 登录系统" as UC02
+  usecase "UC03 搜索与筛选动画" as UC03
+  usecase "UC04 查看动画详情" as UC04
+  usecase "UC05 查看受众广度排行" as UC05
+  usecase "UC06 自定义评价权重" as UC06
+  usecase "UC07 查看动画数据图表" as UC07
+  usecase "UC08 探索动画冰山" as UC08
+  usecase "UC09 添加观影记录" as UC09
+  usecase "UC10 修改观影记录" as UC10
+  usecase "UC11 删除观影记录" as UC11
+  usecase "UC12 生成个人偏好报告" as UC12
+  usecase "UC13 对比动画作品" as UC13
+  usecase "UC14 获取个性化推荐" as UC14
+  usecase "UC15 导入与更新数据集" as UC15
+}
+
+Guest --> UC01
+Guest --> UC03
+Guest --> UC04
+Guest --> UC05
+Guest --> UC07
+Guest --> UC08
+Guest --> UC13
+
+User --> UC02
+User --> UC09
+User --> UC10
+User --> UC11
+User --> UC12
+User --> UC14
+
+Admin --> UC15
+
+UC06 .> UC05 : <<extend>>
+UC04 .> UC03 : <<extend>>
+UC13 .> UC03 : <<extend>>
+UC09 ..> UC02 : <<include>>
+UC10 ..> UC02 : <<include>>
+UC11 ..> UC02 : <<include>>
+UC12 ..> UC02 : <<include>>
+UC14 ..> UC02 : <<include>>
+UC15 ..> UC02 : <<include>>
+@enduml

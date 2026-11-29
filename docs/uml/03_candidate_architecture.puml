@@ -1,0 +1,76 @@
+@startuml 03_candidate_architecture
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam monochrome true
+
+title Anime Abyss 系统备选架构图（四层单体架构）
+
+package "表现与边界层 (Presentation & Boundary)" {
+  [Jinja2 模板 + Tabler v1.7.5\n+ ECharts 5.6 + Lucide Icons] as UI
+  [accounts Blueprint\n(LoginView)] as BP_Auth
+  [catalog Blueprint\n(CatalogView)] as BP_Catalog
+  [library Blueprint\n(LibraryView)] as BP_Library
+  [admin Blueprint & CLI\n(AdminImportView)] as BP_Admin
+}
+
+package "业务控制层 (Control / Services)" {
+  [AuthController\n(accounts.py)] as Svc_Auth
+  [CatalogController\n(catalog.py)] as Svc_Catalog
+  [AnalyticsController\n(analytics.py)] as Svc_Analytics
+  [LibraryController\n(library.py)] as Svc_Library
+  [ProfileController\n(profile.py)] as Svc_Profile
+  [Recommender\n(recommender.py)] as Svc_Rec
+  [ImportController\n(importer.py)] as Svc_Import
+  [On-Demand Cache\n(covers / live_sync\n/ rater_insight)] as Svc_Cache
+  Svc_Auth -[hidden]down- Svc_Library
+  Svc_Catalog -[hidden]down- Svc_Profile
+  Svc_Analytics -[hidden]down- Svc_Rec
+  Svc_Import -[hidden]down- Svc_Cache
+}
+
+package "领域模型与实体层 (Domain & Entities)" {
+  [实体模型 (models.py, 6表)\nUser / Anime / AnimeGenre / WatchEntry\nImportRun / AnimeRaterInsight] as Models
+  [纯领域算法 (domain.py)\nRatingHistogram / ReachStrategy\nGlobalReach / CohortReach\nBayesScore / BrahminV3 / RaterSeniority] as Domain
+}
+
+package "数据持久与外部输入层 (Persistence & Data)" {
+  database "SQLite 3 (WAL + FK)\ninstance/abyss.sqlite3" as DB
+  file "Bangumi 官方归档\ninstance/incoming/dump-*.zip" as Zip
+  folder "有界 LRU 高清封面缓存\ninstance/covers/ (<=192MB)" as Covers
+}
+
+UI --> BP_Auth
+UI --> BP_Catalog
+UI --> BP_Library
+UI --> BP_Admin
+
+BP_Auth --> Svc_Auth
+BP_Catalog --> Svc_Catalog
+BP_Catalog --> Svc_Analytics
+BP_Catalog --> Svc_Cache
+BP_Library --> Svc_Library
+BP_Library --> Svc_Profile
+BP_Library --> Svc_Rec
+BP_Admin --> Svc_Import
+BP_Admin --> Svc_Cache
+
+Svc_Auth --> Models
+Svc_Catalog --> Models
+Svc_Catalog --> Domain
+Svc_Analytics --> Models
+Svc_Analytics --> Domain
+Svc_Library --> Models
+Svc_Profile --> Models
+Svc_Profile --> Domain
+Svc_Rec --> Models
+Svc_Rec --> Domain
+Svc_Import --> Models
+Svc_Import --> Domain
+Svc_Cache --> Models
+Svc_Cache --> Domain
+Svc_Cache --> Covers
+
+Models --> DB : SQLAlchemy 2.x ORM
+Svc_Import --> Zip : 流式只读解析 (subject/relations/persons)
+@enduml

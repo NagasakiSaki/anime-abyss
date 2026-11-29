@@ -1,0 +1,55 @@
+@startuml 06_seq_uc15_import
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam monochrome true
+autonumber
+
+title 时序图：UC15 管理员导入与发布 Bangumi 快照
+
+actor "管理员" as Admin
+boundary "AdminImportView" as View
+control "ImportController" as Ctrl
+entity "RatingHistogram" as Hist
+entity "GlobalReach\n(ReachStrategy)" as Global
+entity "CohortReach\n(ReachStrategy)" as Cohort
+entity "Anime / AnimeGenre" as Anime
+entity "ImportRun" as Run
+
+Admin -> View : 选择本地 dump-*.zip 并提交导入 (CSRF)
+View -> View : 校验 current_user.is_admin 与文件白名单
+View -> Ctrl : import_archive(path)
+
+Ctrl -> Ctrl : 计算 SHA-256 并解析快照日期
+Ctrl -> Run : 查询是否已存在相同 SHA-256 且 published
+alt 归档已发布
+  Run --> Ctrl : 返回已有 run_id
+  Ctrl --> View : (run_id, changed=False)
+  View --> Admin : 提示「该归档已发布」
+else 新归档进入事务发布
+  Ctrl -> Anime : BEGIN IMMEDIATE; 置旧条目 active=False 并清空 AnimeGenre
+  loop 流式逐行读取 subject.jsonlines (每 500 条一批)
+    Ctrl -> Ctrl : 过滤 type=2, nsfw=False, 非 R18; 清洗字段与题材
+    Ctrl -> Hist : 构造评分直方图并计算 total / standard_deviation
+    Hist --> Ctrl : 返回 (rating_count, dispersion)
+    Ctrl -> Anime : 批量 Upsert Anime 与插入 AnimeGenre
+  end
+
+  Ctrl -> Global : 初始化全站基准并 measure(candidate)
+  Global --> Ctrl : 返回全站百分位 reach 与样本量 reach_n
+  Ctrl -> Cohort : 初始化同类同年代基准并 measure(candidate, min=100)
+  Cohort --> Ctrl : 返回组内百分位 cohort_reach 与 cohort_n
+  Ctrl -> Anime : 批量更新 reach / cohort_reach / iceberg tier
+
+  alt 全流程无异常
+    Ctrl -> Run : 插入 ImportRun(status="published", counts, diagnostics)
+    Ctrl -> Anime : COMMIT 事务
+    Ctrl --> View : (run_id, changed=True)
+    View --> Admin : 闪现「快照已成功发布」并刷新历史列表
+  else 归档损坏或校验失败
+    Ctrl -> Anime : ROLLBACK（旧版本数据完好保留）
+    Ctrl -> Run : 独立事务写入 ImportRun(status="failed", diagnostics)
+    Ctrl --> View : 抛出 ArchiveImportError
+    View --> Admin : 展示失败原因与诊断日志
+  end
+end
+@enduml

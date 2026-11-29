@@ -1,0 +1,181 @@
+@startuml 05_analysis_class_iter1
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam monochrome true
+
+title Anime Abyss 第 1 迭代周期分析类图
+
+package "边界类 (Boundary)" {
+  class LoginView <<boundary>> {
+    +login_view()
+    +logout()
+  }
+  class CatalogView <<boundary>> {
+    +home()
+    +discover()
+    +analytics()
+    +iceberg()
+  }
+  class LibraryView <<boundary>> {
+    +save_watch_entry()
+    +profile_report()
+  }
+  class AdminImportView <<boundary>> {
+    +imports()
+    +cli_import_bangumi()
+  }
+}
+
+package "控制类 (Control)" {
+  class AuthController <<control>> {
+    +register(username, password, admin)
+    +authenticate(username, password)
+  }
+  class CatalogController <<control>> {
+    +search_anime(filters, sort, page)
+    +get_anime_detail(anime_id)
+  }
+  class AnalyticsController <<control>> {
+    +reach_ranking(mode, filters)
+    +iceberg_summary(tier, filters)
+    +chart_aggregates()
+  }
+  class LibraryController <<control>> {
+    +upsert_entry(user_id, anime_id, status, score, notes)
+    +list_user_entries(user_id)
+  }
+  class ProfileController <<control>> {
+    +build_report(user_id)
+    +compute_radar(entries)
+    +assign_title(metrics)
+  }
+  class ImportController <<control>> {
+    +import_archive(path, snapshot_date, expected_hash)
+    +publish_metrics(candidates)
+  }
+}
+
+package "实体类与领域对象 (Entity & Domain)" {
+  abstract class User <<entity>> {
+    +id: Integer
+    +username: String
+    -password_hash: String
+    +is_admin: Boolean
+    +created_at: DateTime
+    +set_password(raw: String)
+    +verify_password(raw: String): Boolean
+  }
+
+  class RegisteredUser <<entity>> {
+    +has_watch_entries(): Boolean
+  }
+
+  class Administrator <<entity>> {
+    +can_import_archive(): Boolean
+  }
+
+  class Anime <<entity>> {
+    +id: Integer
+    +name: String
+    +name_cn: String
+    +search_text: String
+    +date: Date
+    +year: Integer
+    +platform: Integer
+    +score: Float
+    +bgm_rank: Integer
+    +rating_count: Integer
+    +collection_count: Integer
+    +dispersion: Float
+    +reach: Float
+    +cohort_reach: Float
+    +tier: Integer
+    +active: Boolean
+    +title(): String
+  }
+
+  class AnimeGenre <<entity>> {
+    +anime_id: Integer
+    +label: String
+  }
+
+  class WatchEntry <<entity>> {
+    +id: Integer
+    +status: String
+    +score: Integer
+    +notes: String
+    +updated_at: DateTime
+  }
+
+  class ImportRun <<entity>> {
+    +id: Integer
+    +filename: String
+    +snapshot_date: Date
+    +sha256: String
+    +status: String
+    +rows_read: Integer
+    +anime_count: Integer
+    +skipped: Integer
+    +diagnostics: JSON
+    +imported_at: DateTime
+  }
+
+  class RatingHistogram <<value object>> {
+    +counts: Tuple<Integer>
+    +total(): Integer
+    +standard_deviation(): Float
+  }
+
+  abstract class ReachStrategy <<domain>> {
+    #groups: Dict
+    +{abstract} group(row: ReachInput)
+    +measure(row: ReachInput, minimum: Integer)
+  }
+
+  class GlobalReach <<domain>> {
+    +group(row: ReachInput)
+  }
+
+  class CohortReach <<domain>> {
+    +group(row: ReachInput)
+  }
+}
+
+' 继承与多态
+User <|-- RegisteredUser
+User <|-- Administrator
+ReachStrategy <|-- GlobalReach
+ReachStrategy <|-- CohortReach
+
+' 关联类与实体关系
+RegisteredUser "0..*" -- "0..*" Anime
+(RegisteredUser, Anime) .. WatchEntry
+
+Anime "1" *-- "0..1" RatingHistogram : 组合评分分布
+Anime "1" o-- "0..*" AnimeGenre : 受控题材标签
+Administrator "1" --> "0..*" ImportRun : 触发快照导入
+
+' 边界 -> 控制
+LoginView --> AuthController
+CatalogView --> CatalogController
+CatalogView --> AnalyticsController
+LibraryView --> LibraryController
+LibraryView --> ProfileController
+AdminImportView --> ImportController
+
+' 控制 -> 实体/领域
+AuthController ..> User
+CatalogController ..> Anime
+CatalogController ..> AnimeGenre
+AnalyticsController ..> Anime
+AnalyticsController ..> ReachStrategy
+LibraryController ..> WatchEntry
+LibraryController ..> Anime
+ProfileController ..> WatchEntry
+ProfileController ..> Anime
+ImportController ..> ImportRun
+ImportController ..> Anime
+ImportController ..> RatingHistogram
+ImportController ..> ReachStrategy
+@enduml

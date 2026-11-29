@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}受众广度与可视化分析 · Anime Abyss{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h2 text-light mb-1">受众广度与深度榜单</h1>
+    <div class="text-secondary small">
+      {{ '同类同年代基准（n ≥ 100）' if ranking.mode == 'cohort' else '全站双信号基准' }} · 样本 {{ ranking.total_pool | amount }} 部
+    </div>
+  </div>
+  <div class="abyss-pills">
+    {% set tabs = [
+      ('bgm_rank', 'Bangumi 排名'),
+      ('reach_desc', '破圈广度'),
+      ('obscure_gems', '小众掘金'),
+      ('score_desc', '贝叶斯口碑'),
+      ('brahmin_desc', '婆罗门指数'),
+      ('polarization_desc', '两极争议'),
+      ('completion_desc', '高完播神作')
+    ] %}
+    {% for key, label in tabs %}
+      <a class="abyss-pill {% if ranking.order == key %}active{% endif %}"
+         href="{{ url_for('catalog.analytics', order=key, mode=ranking.requested_mode, region=region, platform=platform, source=source_type, decade=decade, genre=genre) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+{% if ranking.fallback_reason %}
+  <div class="alert alert-warning small mb-3">{{ ranking.fallback_reason }}</div>
+{% endif %}
+{% if weight_error %}
+  <div class="alert alert-danger small mb-3">{{ weight_error }}</div>
+{% endif %}
+
+<form method="get" action="{{ url_for('catalog.analytics') }}" class="abyss-card p-3 mb-4" data-weight-form>
+  <input type="hidden" name="order" value="{{ ranking.order }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="region">地区</label>
+      <select id="region" name="region" class="form-select form-select-sm">
+        <option value="">全部地区</option>
+        {% for rg in regions %}
+          <option value="{{ rg }}" {% if region == rg %}selected{% endif %}>{{ rg }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="platform">载体</label>
+      <select id="platform" name="platform" class="form-select form-select-sm">
+        <option value="">全部</option>
+        {% for pid, pname in platforms.items() %}
+          <option value="{{ pid }}" {% if platform == (pid | string) %}selected{% endif %}>{{ pname }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="source">来源</label>
+      <select id="source" name="source" class="form-select form-select-sm">
+        <option value="">全部来源</option>
+        {% for src in sources %}
+          <option value="{{ src }}" {% if source_type == src %}selected{% endif %}>{{ src }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="decade">年代</label>
+      <select id="decade" name="decade" class="form-select form-select-sm">
+        <option value="">全部</option>
+        {% for d in decades %}
+          <option value="{{ d }}" {% if decade == (d | string) %}selected{% endif %}>{{ d }}s</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="genre">题材</label>
+      <select id="genre" name="genre" class="form-select form-select-sm">
+        <option value="">全部</option>
+        {% for g in genres %}
+          <option value="{{ g }}" {% if genre == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-1">
+      <label class="form-label" for="mode">基准</label>
+      <select id="mode" name="mode" class="form-select form-select-sm">
+        <option value="global" {% if ranking.requested_mode == 'global' %}selected{% endif %}>全站</option>
+        <option value="cohort" {% if ranking.requested_mode == 'cohort' %}selected{% endif %}>同年代</option>
+      </select>
+    </div>
+    <div class="col-md-1">
+      <button type="submit" class="btn btn-sm btn-abyss w-100">筛选</button>
+    </div>
+  </div>
+
+  <details class="abyss-details mt-3" {% if ranking.order == 'brahmin_desc' or weight_error %}open{% endif %}>
+    <summary>
+      <span>高级调参：自定义婆罗门指数 v3 五维权重（默认 35 / 25 / 15 / 10 / 15）</span>
+      <span class="small text-secondary fw-normal">展开 / 收起</span>
+    </summary>
+    <div class="row g-2">
+      {% set w_keys = ['w_obscurity', 'w_score', 'w_age', 'w_dispersion', 'w_hardcore'] %}
+      {% for i in range(5) %}
+        <div class="col-6 col-lg">
+          <div class="d-flex justify-content-between small">
+            <span>{{ dimensions[i] }}</span>
+            <strong class="text-info" data-weight-val="{{ w_keys[i] }}">{{ weights[i] | int }}</strong>
+          </div>
+          <input type="range" class="form-range" min="0" max="100" step="5" name="{{ w_keys[i] }}" value="{{ weights[i] | int }}">
+        </div>
+      {% endfor %}
+    </div>
+    <div class="alert alert-danger small py-1 mt-2 mb-0 d-none" data-weight-error>五项权重不能同时为 0。</div>
+  </details>
+</form>
+
+<div class="abyss-card mb-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th style="width:44px;">#</th>
+          <th>作品</th>
+          <th>深渊层级</th>
+          <th class="text-end">广度</th>
+          <th class="text-end">评分 / 贝叶斯</th>
+          <th class="text-end">两极度 / 硬核分</th>
+          <th class="text-end">婆罗门指数</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in ranking.rows %}
+          {% set a = row.anime %}
+          <tr>
+            <td class="text-secondary fw-semibold">{{ loop.index }}</td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="" loading="lazy" referrerpolicy="no-referrer" class="rounded flex-shrink-0" style="width:36px;height:50px;object-fit:cover;background:#071326;" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+                <div>
+                  <a href="{{ url_for('catalog.detail', anime_id=a.id) }}" class="fw-semibold text-light">{{ a.title }}</a>
+                  <div class="text-secondary" style="font-size:0.74rem;">
+                    {% if a.bgm_rank %}<span class="text-info fw-semibold">BGM #{{ a.bgm_rank }}</span> · {% endif %}{% if a.region %}{{ a.region }} · {% endif %}{{ platforms.get(a.platform, 'TV') }}{% if a.year %} · {{ a.year }}{% endif %} · {{ a.rating_count | amount }}人评
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td><span class="tier-badge tier-{{ a.tier if a.tier is not none else 'none' }}">{{ tiers[a.tier] if a.tier is not none else '未分层' }}</span></td>
+            <td class="text-end text-info fw-semibold">{{ row.display_reach | decimal(1) }}</td>
+            <td class="text-end">
+              <span class="text-warning fw-semibold">{{ a.score | decimal(1) }}</span>
+              <span class="text-secondary small"> / {{ a.bayes_score | decimal(2) }}</span>
+            </td>
+            <td class="text-end small">
+              <span class="text-light">{{ a.polarization | decimal(1) if a.polarization is not none else '—' }}</span>
+              <span class="text-secondary"> · {{ a.hardcore_score | decimal(1) if a.hardcore_score is not none else '—' }}</span>
+            </td>
+            <td class="text-end text-purple fw-semibold">{{ row.breakdown.score | decimal(1) }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-secondary py-4">当前条件下暂无可排行作品。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header">
+        <div>
+          <h2 class="h4 m-0 text-light">人气与评分散点图</h2>
+          <div class="small text-secondary">点击任意散点直达详情</div>
+        </div>
+      </div>
+      <div class="abyss-card-body">
+        <div id="analytics-scatter-chart" class="abyss-chart-lg"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header">
+        <h2 class="h4 m-0 text-light">收藏 vs 评分人数 Top 12</h2>
+      </div>
+      <div class="abyss-card-body">
+        <div id="analytics-topbar-chart" class="abyss-chart-lg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header"><h2 class="h4 m-0 text-light">评分分布</h2></div>
+      <div class="abyss-card-body"><div id="analytics-score-chart" class="abyss-chart-sm"></div></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header"><h2 class="h4 m-0 text-light">年代趋势</h2></div>
+      <div class="abyss-card-body"><div id="analytics-decade-chart" class="abyss-chart-sm"></div></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header"><h2 class="h4 m-0 text-light">题材分布</h2></div>
+      <div class="abyss-card-body"><div id="analytics-genre-chart" class="abyss-chart-sm"></div></div>
+    </div>
+  </div>
+</div>
+
+<script id="abyss-page-data" type="application/json">{{ {"page": "analytics", "charts": charts} | tojson }}</script>
+{% endblock %}

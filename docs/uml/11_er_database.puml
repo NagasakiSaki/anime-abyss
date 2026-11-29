@@ -1,0 +1,107 @@
+@startuml 11_er_database
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam monochrome true
+hide circle
+skinparam linetype ortho
+
+title Anime Abyss 数据库逻辑与物理 ER 图（SQLite，6 表精简模型）
+
+entity "user\n(单表继承: User/Admin)" as user {
+  * id : INTEGER <<PK>>
+  --
+  * username : VARCHAR(32) <<UNIQUE, NOCASE>>
+  * password_hash : VARCHAR(255)
+  * is_admin : BOOLEAN
+  * created_at : DATETIME
+}
+
+entity "anime\n(1:1合并元数据、Infobox与受众指标)" as anime {
+  * id : INTEGER <<PK, Bangumi ID>>
+  --
+  * name : VARCHAR(500)
+  * name_cn : VARCHAR(500)
+  * search_text : TEXT
+  * summary : TEXT
+  date : DATE
+  year : INTEGER
+  * platform : INTEGER
+  region : VARCHAR(16)
+  source_type : VARCHAR(16)
+  score : FLOAT
+  bayes_score : FLOAT
+  bgm_rank : INTEGER
+  ratings : JSON
+  favorites : JSON
+  * source_tags : JSON
+  * directors : JSON
+  * studios : JSON
+  * infobox : JSON
+  rating_count : INTEGER
+  collection_count : INTEGER
+  dispersion : FLOAT
+  polarization : FLOAT
+  completion_rate : FLOAT
+  drop_rate : FLOAT
+  hardcore_score : FLOAT
+  * active : BOOLEAN
+  reach : FLOAT
+  cohort_reach : FLOAT
+  tier : INTEGER
+  synced_at : DATETIME
+}
+
+entity "anime_genre\n(30类受控题材关联)" as anime_genre {
+  * anime_id : INTEGER <<PK, FK>>
+  * label : VARCHAR(32) <<PK, INDEX>>
+}
+
+entity "watch_entry\n(关联类: 个人观影记录)" as watch_entry {
+  * id : INTEGER <<PK>>
+  --
+  * user_id : INTEGER <<FK, UNIQUE1>>
+  * anime_id : INTEGER <<FK, UNIQUE1>>
+  * status : VARCHAR(12) <<CHECK>>
+  score : INTEGER <<CHECK 1..10>>
+  * notes : VARCHAR(1000)
+  * updated_at : DATETIME
+}
+
+entity "import_run\n(快照发布审计)" as import_run {
+  * id : INTEGER <<PK>>
+  --
+  * filename : VARCHAR(250)
+  * snapshot_date : DATE
+  * sha256 : VARCHAR(64) <<INDEX>>
+  * status : VARCHAR(12)
+  * rows_read : INTEGER
+  * anime_count : INTEGER
+  * skipped : INTEGER
+  * diagnostics : JSON
+  * imported_at : DATETIME
+}
+
+entity "anime_rater_insight\n(稀疏缓存: 评分用户资历透视, 7天TTL)" as rater_insight {
+  * anime_id : INTEGER <<PK, FK>>
+  --
+  * sample_size : INTEGER
+  * total_comments : INTEGER
+  raw_mean : FLOAT
+  weighted_mean : FLOAT
+  veteran_shift : FLOAT
+  veteran_mean : FLOAT
+  newbie_mean : FLOAT
+  pos_count : INTEGER
+  pos_avg_years : FLOAT
+  neg_count : INTEGER
+  neg_avg_years : FLOAT
+  * verdict_label : VARCHAR(32)
+  * brahmin_delta : FLOAT
+  * fetched_at : DATETIME
+}
+
+user ||--o{ watch_entry : "1:N 拥有 (ON DELETE CASCADE)"
+anime ||--o{ watch_entry : "1:N 被记录 (软下线保护)"
+anime ||--o{ anime_genre : "1:N 归属受控题材 (CASCADE)"
+anime ||--o| rater_insight : "1:0..1 按需稀疏缓存 (CASCADE)"
+@enduml

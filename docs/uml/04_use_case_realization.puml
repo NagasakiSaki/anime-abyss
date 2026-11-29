@@ -1,0 +1,39 @@
+@startuml 04_use_case_realization
+left to right direction
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam monochrome true
+
+title 迭代 1 用例与用例实现对应关系图
+
+package "迭代 1 用例模型 (Use Case Model)" {
+  usecase "UC02 登录系统" as UC02
+  usecase "UC03 搜索与筛选动画" as UC03
+  usecase "UC05 查看受众广度排行" as UC05
+  usecase "UC07 查看动画数据图表" as UC07
+  usecase "UC08 探索动画冰山" as UC08
+  usecase "UC09 添加观影记录" as UC09
+  usecase "UC12 生成个人偏好报告" as UC12
+  usecase "UC15 导入与更新数据集" as UC15
+}
+
+package "迭代 1 用例实现协作 (Use Case Realizations)" {
+  usecase "LoginRealization\n<<realization>>" as R02
+  usecase "SearchAnimeRealization\n<<realization>>" as R03
+  usecase "ReachRankingRealization\n<<realization>>" as R05
+  usecase "ChartVisualizationRealization\n<<realization>>" as R07
+  usecase "IcebergExplorationRealization\n<<realization>>" as R08
+  usecase "AddWatchEntryRealization\n<<realization>>" as R09
+  usecase "ProfileReportRealization\n<<realization>>" as R12
+  usecase "ArchiveImportRealization\n<<realization>>" as R15
+}
+
+R02 ..|> UC02 : <<realize>>
+R03 ..|> UC03 : <<realize>>
+R05 ..|> UC05 : <<realize>>
+R07 ..|> UC07 : <<realize>>
+R08 ..|> UC08 : <<realize>>
+R09 ..|> UC09 : <<realize>>
+R12 ..|> UC12 : <<realize>>
+R15 ..|> UC15 : <<realize>>
+@enduml

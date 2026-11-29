@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}总览 Dashboard · Anime Abyss{% endblock %}
+
+{% block content %}
+<section class="abyss-hero py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <div class="small text-info fw-semibold mb-1">基于 Bangumi 官方公开归档数据</div>
+      <h1 class="h1 fw-bold text-light mb-1">动画受众广度与观众偏好可视化分析</h1>
+      <p class="text-secondary mb-0" style="max-width: 660px;">
+        收录 {{ total_active | amount }} 部动画与动画电影。量化受众广度分层与群体口碑分化，构建透明可解释的个人观众审美偏好画像。
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('catalog.iceberg') }}" class="btn btn-abyss"><i data-lucide="layers" aria-hidden="true"></i> 受众分层图谱</a>
+      <a href="{{ url_for('catalog.analytics', order='bgm_rank') }}" class="btn btn-outline-abyss"><i data-lucide="bar-chart-3" aria-hidden="true"></i> 受众广度与图表</a>
+      <a href="{{ url_for('library.profile_report') }}" class="btn btn-outline-abyss"><i data-lucide="sparkles" aria-hidden="true"></i> 个人偏好画像</a>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top" style="border-color: var(--abyss-border) !important;">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="small text-secondary">快速切入：</span>
+      <div class="abyss-pills">
+        {% for pkey in ('mainstream_gems', 'mainstream_flops', 'niche_gems', 'controversial') %}
+          {% set pinfo = presets[pkey] %}
+          <a class="abyss-pill" href="{{ url_for('catalog.discover', preset=pkey) }}" title="{{ pinfo.rule_text }}">
+            <i data-lucide="{{ pinfo.icon }}" class="lucide-sm" aria-hidden="true"></i>
+            <span>{{ pinfo.label }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+    <a href="{{ url_for('catalog.discover') }}" class="small">全部多维筛选（地区 / 载体 / 来源） →</a>
+  </div>
+</section>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="abyss-kpi kpi-cyan d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="abyss-kpi-label">动画与动画电影</div>
+        <div class="abyss-kpi-value">{{ total_active | amount }}</div>
+        <div class="abyss-kpi-sub">TV / 剧场版 / OVA / WEB</div>
+      </div>
+      <span class="abyss-kpi-icon"><i data-lucide="film" aria-hidden="true"></i></span>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="abyss-kpi kpi-pink d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="abyss-kpi-label">深渊有效分层</div>
+        <div class="abyss-kpi-value">{{ stratified | amount }}</div>
+        <div class="abyss-kpi-sub">幂律五层真实受众结构</div>
+      </div>
+      <span class="abyss-kpi-icon"><i data-lucide="layers" aria-hidden="true"></i></span>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="abyss-kpi kpi-amber d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="abyss-kpi-label">全库平均评分</div>
+        <div class="abyss-kpi-value">{{ avg_score | decimal(2) }}</div>
+        <div class="abyss-kpi-sub">{{ scored_count | amount }} 部有效评分样本</div>
+      </div>
+      <span class="abyss-kpi-icon"><i data-lucide="star" aria-hidden="true"></i></span>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="abyss-kpi kpi-emerald d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="abyss-kpi-label">稳定样本作品</div>
+        <div class="abyss-kpi-value">{{ qualified_count | amount }}</div>
+        <div class="abyss-kpi-sub">≥20 人评分，支持贝叶斯与争议分析</div>
+      </div>
+      <span class="abyss-kpi-icon"><i data-lucide="sparkles" aria-hidden="true"></i></span>
+    </div>
+  </div>
+</div>
+
+{% if total_active > 0 %}
+<div class="abyss-card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+    <div>
+      <h2 class="h4 text-light m-0">五层受众广度光谱（幂律分层）</h2>
+      <div class="small text-secondary">点击任意层级直接下潜探索对应受众广度的作品分布</div>
+    </div>
+    <a href="{{ url_for('catalog.iceberg') }}" class="small">进入完整分层图谱 →</a>
+  </div>
+  <div class="row g-2">
+    {% for layer in iceberg_summary %}
+      <div class="col-6 col-md">
+        <a href="{{ url_for('catalog.iceberg', tier=layer.tier) }}" class="d-block p-2 rounded border text-center" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.55);">
+          <div class="mb-1"><span class="tier-badge tier-{{ layer.tier }}">{{ layer.label }}</span></div>
+          <div class="fw-bold text-light">{{ layer.count | amount }} <span class="small text-secondary fw-normal">部</span></div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header">
+        <div>
+          <h2 class="h4 m-0 text-light">发行年代分布与口碑趋势</h2>
+          <div class="text-secondary small">底部可缩放 · {{ charts.decade_trend.unknown_count | amount }} 部日期未知</div>
+        </div>
+      </div>
+      <div class="abyss-card-body">
+        <div id="home-decade-chart" class="abyss-chart"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header">
+        <div>
+          <h2 class="h4 m-0 text-light">热门题材 Top 15</h2>
+          <div class="text-secondary small">点击柱条直接筛选 · 未映射 {{ charts.genre_dist.unmapped_pct }}%</div>
+        </div>
+      </div>
+      <div class="abyss-card-body">
+        <div id="home-genre-chart" class="abyss-chart"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h3 text-light m-0">破圈大众热门</h2>
+    <a href="{{ url_for('catalog.analytics', order='reach_desc') }}" class="small">查看完整广度榜 →</a>
+  </div>
+  <div class="row g-3">
+    {% for a in popular %}
+      <div class="col-6 col-md-4 col-xl-2">
+        <a class="anime-card" href="{{ url_for('catalog.detail', anime_id=a.id) }}">
+          <div class="anime-cover-box">
+            <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="{{ a.title }}" class="anime-cover-bg" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+            <div class="anime-cover-overlay">
+              <span class="tier-badge tier-{{ a.tier if a.tier is not none else 'none' }}">{{ tiers[a.tier] if a.tier is not none else '未分层' }}</span>
+              <span class="anime-cover-score">{{ a.score | decimal(1) }}</span>
+            </div>
+          </div>
+          <div class="anime-card-body">
+            <div class="anime-title">{{ a.title }}</div>
+            <div class="anime-meta">{{ platforms.get(a.platform, 'TV') }}{% if a.year %} · {{ a.year }}{% endif %} · 广度 {{ a.reach | decimal(1) }}</div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="mb-2">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="h3 text-light m-0">小众高口碑佳作</h2>
+      <div class="small text-secondary">基于贝叶斯加权评分筛选，过滤小样本虚高</div>
+    </div>
+    <a href="{{ url_for('catalog.discover', preset='niche_gems') }}" class="small">发掘更多小众宝藏 →</a>
+  </div>
+  <div class="row g-3">
+    {% for a in hidden_gems %}
+      <div class="col-6 col-md-4 col-xl-2">
+        <a class="anime-card" href="{{ url_for('catalog.detail', anime_id=a.id) }}">
+          <div class="anime-cover-box">
+            <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="{{ a.title }}" class="anime-cover-bg" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+            <div class="anime-cover-overlay">
+              <span class="tier-badge tier-{{ a.tier if a.tier is not none else 'none' }}">{{ tiers[a.tier] if a.tier is not none else '未分层' }}</span>
+              <span class="anime-cover-score">{{ a.score | decimal(1) }}</span>
+            </div>
+          </div>
+          <div class="anime-card-body">
+            <div class="anime-title">{{ a.title }}</div>
+            <div class="anime-meta">{{ platforms.get(a.platform, 'TV') }}{% if a.year %} · {{ a.year }}{% endif %} · 广度 {{ a.reach | decimal(1) }}</div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<script id="abyss-page-data" type="application/json">{{ {"page": "home", "charts": charts} | tojson }}</script>
+{% else %}
+<div class="abyss-card p-5 text-center">
+  <h2 class="text-light">尚未导入 Bangumi 官方归档</h2>
+  <p class="text-secondary">请管理员登录后台或在命令行执行 <code>flask --app abyss import-bangumi</code> 发布首个数据快照。</p>
+</div>
+{% endif %}
+{% endblock %}

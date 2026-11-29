@@ -1,0 +1,37 @@
+@startuml 07_seq_uc12_profile
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam monochrome true
+autonumber
+
+title 时序图：UC12 注册用户生成个人偏好画像报告
+
+actor "注册用户" as User
+boundary "LibraryView" as View
+control "ProfileController" as Ctrl
+entity "WatchEntry" as Entry
+entity "Anime" as Anime
+entity "AnimeGenre" as Genre
+
+User -> View : 访问 GET /profile/report
+View -> View : @login_required 校验登录态并获取 current_user.id
+View -> Ctrl : build_report(user_id=current_user.id)
+
+Ctrl -> Entry : 按 user_id 查询本人全部观影记录 (严格用户隔离)
+Entry -> Anime : 关联加载 Anime 指标 (score, year, reach, tier, dispersion)
+Anime -> Genre : 预加载受控题材标签
+Entry --> Ctrl : 返回 entries 列表
+
+alt 已看 (status="done") 样本数为 0
+  Ctrl --> View : 返回空状态报告对象 (empty=True)
+  View --> User : 渲染引导页「暂无已看记录，前往发现页标记作品」
+else 存在有效已看样本
+  Ctrl -> Ctrl : 统计五态分布 (覆盖全部记录)
+  Ctrl -> Ctrl : 对 done 样本按个人评分权重 1+(r-1)/9 加权计算个人婆罗门指数
+  Ctrl -> Ctrl : 按作品去重聚合高频题材、年代重心与小众探索比例
+  Ctrl -> Ctrl : 计算审美雷达图各维度值 (0–100) 并标注分母
+  Ctrl -> Ctrl : 规则引擎生成「二次元成分鉴定」称号与偏好报告文案
+  Ctrl --> View : 返回完整 ProfileReport DTO
+  View --> User : 渲染婆罗门指数卡片、ECharts 审美雷达图与成分报告
+end
+@enduml

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Anime Abyss · 动画深渊{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabler.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/abyss.css') }}">
+</head>
+<body>
+  <div class="liquid-ambient" aria-hidden="true">
+    <div class="liquid-orb liquid-orb-1"></div>
+    <div class="liquid-orb liquid-orb-2"></div>
+    <div class="liquid-orb liquid-orb-3"></div>
+  </div>
+  <canvas id="abyss-particles" aria-hidden="true"></canvas>
+
+  <div class="abyss-shell">
+    <aside class="abyss-sidebar" id="abyss-sidebar" aria-label="主导航">
+      <a class="abyss-brand" href="{{ url_for('catalog.home') }}">
+        <span class="abyss-brand-mark">AA</span>
+        <div>
+          <div class="abyss-brand-title">Anime Abyss</div>
+          <div class="abyss-brand-sub">Bangumi 受众广度与观众偏好分析</div>
+        </div>
+      </a>
+
+      <div class="abyss-nav-group">受众广度与可视化</div>
+      <a class="abyss-nav-link {% if request.endpoint == 'catalog.home' %}active{% endif %}" href="{{ url_for('catalog.home') }}">
+        <i data-lucide="layout-dashboard" aria-hidden="true"></i>
+        <span>总览 Dashboard</span>
+      </a>
+      <a class="abyss-nav-link {% if request.endpoint == 'catalog.analytics' %}active{% endif %}" href="{{ url_for('catalog.analytics') }}">
+        <i data-lucide="bar-chart-3" aria-hidden="true"></i>
+        <span>受众广度与图表</span>
+      </a>
+      <a class="abyss-nav-link {% if request.endpoint == 'catalog.iceberg' %}active{% endif %}" href="{{ url_for('catalog.iceberg') }}">
+        <i data-lucide="layers" aria-hidden="true"></i>
+        <span>受众分层图谱</span>
+      </a>
+      <a class="abyss-nav-link {% if request.endpoint == 'catalog.discover' %}active{% endif %}" href="{{ url_for('catalog.discover') }}">
+        <i data-lucide="compass" aria-hidden="true"></i>
+        <span>动画发现与检索</span>
+      </a>
+      <a class="abyss-nav-link {% if request.endpoint == 'catalog.compare' %}active{% endif %}" href="{{ url_for('catalog.compare') }}">
+        <i data-lucide="git-compare-arrows" aria-hidden="true"></i>
+        <span>多作品多维对比</span>
+      </a>
+
+      <div class="abyss-nav-group">观众偏好画像</div>
+      <a class="abyss-nav-link {% if request.endpoint == 'library.my_library' %}active{% endif %}" href="{{ url_for('library.my_library') }}">
+        <i data-lucide="bookmark-check" aria-hidden="true"></i>
+        <span>个人观影记录</span>
+      </a>
+      <a class="abyss-nav-link {% if request.endpoint == 'library.profile_report' %}active{% endif %}" href="{{ url_for('library.profile_report') }}">
+        <i data-lucide="sparkles" aria-hidden="true"></i>
+        <span>偏好画像与推荐</span>
+      </a>
+
+      {% if current_user.is_authenticated and current_user.is_admin %}
+      <div class="abyss-nav-group">数据运维</div>
+      <a class="abyss-nav-link {% if request.endpoint == 'admin.imports' %}active{% endif %}" href="{{ url_for('admin.imports') }}">
+        <i data-lucide="database-zap" aria-hidden="true"></i>
+        <span>管理员归档与缓存</span>
+      </a>
+      {% endif %}
+
+      <div class="abyss-sidebar-footer">
+        {% if snapshot %}
+          <div class="text-light fw-semibold mb-1">当前快照：{{ snapshot.snapshot_date }}</div>
+          <div>纯动画/电影：{{ snapshot.anime_count | amount }} 部</div>
+        {% else %}
+          <div class="text-warning">尚未导入 Bangumi 快照</div>
+        {% endif %}
+      </div>
+    </aside>
+
+    <div class="abyss-main">
+      <header class="abyss-topbar">
+        <div class="d-flex align-items-center gap-2 flex-grow-1">
+          <button type="button" class="btn btn-sm btn-outline-abyss abyss-mobile-toggle" id="abyss-nav-toggle" aria-label="打开菜单">
+            <i data-lucide="menu" class="lucide-sm" aria-hidden="true"></i><span>菜单</span>
+          </button>
+          <form action="{{ url_for('catalog.discover') }}" method="get" class="d-flex align-items-center gap-2 flex-grow-1" style="max-width:440px;">
+            <input type="search" name="q" value="{{ request.args.get('q', '') }}" class="form-control form-control-sm" placeholder="搜索动画或动画电影，如 星际牛仔 / 芙莉莲...">
+            <button type="submit" class="btn btn-sm btn-abyss text-nowrap">
+              <i data-lucide="search" class="lucide-sm" aria-hidden="true"></i><span>搜索</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-sm btn-outline-abyss" id="abyss-motion-toggle" title="切换粒子与液态流光动效">
+            <i data-lucide="sparkles" class="lucide-sm" aria-hidden="true"></i><span id="abyss-motion-label">暂停动效</span>
+          </button>
+          {% if current_user.is_authenticated %}
+            <a href="{{ url_for('accounts.account') }}" class="btn btn-sm btn-outline-abyss">
+              <i data-lucide="user-round" class="lucide-sm" aria-hidden="true"></i>
+              <span>{{ current_user.username }}{% if current_user.is_admin %} (管理员){% endif %}</span>
+            </a>
+            <form action="{{ url_for('accounts.logout') }}" method="post" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-secondary">退出</button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('accounts.login_view') }}" class="btn btn-sm btn-outline-abyss">登录</a>
+            <a href="{{ url_for('accounts.register_view') }}" class="btn btn-sm btn-abyss">注册</a>
+          {% endif %}
+        </div>
+      </header>
+
+      <main class="abyss-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="mb-3">
+              {% for category, message in messages %}
+                {% set alert_cls = 'alert-danger' if category == 'error' else ('alert-success' if category == 'success' else 'alert-info') %}
+                <div class="alert {{ alert_cls }} mb-2 d-flex align-items-center gap-2" role="alert">
+                  <i data-lucide="{{ 'alert-circle' if category == 'error' else ('check-circle-2' if category == 'success' else 'info') }}" class="lucide-sm" aria-hidden="true"></i>
+                  <span>{{ message }}</span>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="abyss-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          数据来源：<a href="https://bgm.tv/" target="_blank" rel="noopener">Bangumi 番组计划官方归档</a>（条目信息遵循 CC BY-SA 3.0）
+          {% if snapshot %} · 快照 {{ snapshot.snapshot_date }} · 仅含动画与动画电影{% endif %}
+        </div>
+        <div>
+          Anime Abyss · Tabler (MIT) · Apache ECharts (Apache-2.0) · Lucide Icons (MIT)
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/tabler.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/echarts.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/lucide.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/abyss.js') }}"></script>
+</body>
+</html>

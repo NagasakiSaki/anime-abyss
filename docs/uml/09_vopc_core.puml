@@ -1,0 +1,59 @@
+@startuml 09_vopc_core
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam monochrome true
+
+title 核心用例参与类视图（VOPC：UC15 / UC12 / UC08）
+
+package "VOPC-1: UC15 归档导入与发布" {
+  class AdminImportView <<boundary>>
+  class ImportController <<control>>
+  class Administrator <<entity>>
+  class Anime <<entity>>
+  class AnimeGenre <<entity>>
+  class ImportRun <<entity>>
+  class RatingHistogram <<value object>>
+  abstract class ReachStrategy <<domain>>
+  class GlobalReach <<domain>>
+  class CohortReach <<domain>>
+
+  AdminImportView --> ImportController
+  ImportController ..> Administrator
+  ImportController --> Anime
+  ImportController --> AnimeGenre
+  ImportController --> ImportRun
+  ImportController ..> RatingHistogram
+  ImportController ..> ReachStrategy
+  ReachStrategy <|-- GlobalReach
+  ReachStrategy <|-- CohortReach
+}
+
+package "VOPC-2: UC12 个人偏好报告" {
+  class LibraryView <<boundary>>
+  class ProfileController <<control>>
+  class RegisteredUser <<entity>>
+  class WatchEntry <<entity>>
+  class "Anime " as Anime2 <<entity>>
+  class "AnimeGenre " as Genre2 <<entity>>
+
+  LibraryView --> ProfileController
+  ProfileController --> RegisteredUser
+  RegisteredUser "1" -- "0..*" WatchEntry
+  WatchEntry "0..*" --> "1" Anime2
+  Anime2 "1" o-- "0..*" Genre2
+}
+
+package "VOPC-3: UC08 动画冰山探索" {
+  class CatalogView <<boundary>>
+  class AnalyticsController <<control>>
+  class "Anime  " as Anime3 <<entity>>
+  class "AnimeGenre  " as Genre3 <<entity>>
+  class "ImportRun " as Run3 <<entity>>
+
+  CatalogView --> AnalyticsController
+  AnalyticsController --> Run3
+  AnalyticsController --> Anime3
+  Anime3 "1" o-- "0..*" Genre3
+}
+@enduml

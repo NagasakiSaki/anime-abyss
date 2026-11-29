@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}深渊分层图谱 · Anime Abyss{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h2 text-light mb-1 d-flex align-items-center gap-2">
+      <i data-lucide="layers" style="color:#f472b6;" aria-hidden="true"></i>
+      <span>彩色液态深渊分层图谱</span>
+    </h1>
+    <div class="text-secondary small">按幂律受众广度将全库动画划分为 5 个极光液态层级，点击任意炫彩液态卡片即可实时浏览该层完整作品墙。</div>
+  </div>
+</div>
+
+<section class="liquid-spectrum-stage mb-4" id="iceberg-stage" data-selected-tier="{{ selected_tier }}">
+  <div class="liquid-tiers-grid" id="iceberg-rails">
+    {% set rail_icons = ['sun', 'waves', 'sparkles', 'compass', 'flame'] %}
+    {% for layer in layers %}
+      <button type="button"
+              class="depth-rail {% if layer.tier == selected_tier %}is-active{% endif %}"
+              data-tier="{{ layer.tier }}"
+              aria-pressed="{{ 'true' if layer.tier == selected_tier else 'false' }}">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <span class="liquid-tier-icon">
+            <i data-lucide="{{ rail_icons[layer.tier] }}" class="lucide-sm" aria-hidden="true"></i>
+          </span>
+          <span class="small fw-semibold" style="color:var(--rail-a);">{{ layer.depth }}</span>
+        </div>
+
+        <div>
+          <div class="fw-bold text-light fs-4">{{ layer.label }}</div>
+          <div class="small text-secondary">{{ layer.range }}</div>
+          <div class="mt-1">
+            <span class="fs-3 fw-bold" style="color:var(--rail-a);" id="rail-tier-count-{{ layer.tier }}">{{ layer.count | amount }}</span>
+            <span class="small text-secondary ms-1">部</span>
+          </div>
+        </div>
+
+        <div class="depth-preview-strip" id="rail-tier-previews-{{ layer.tier }}">
+          {% for p in layer.previews %}
+            <img src="{{ url_for('catalog.cover_image', anime_id=p.id) }}" alt="{{ p.title }}" title="{{ p.title }}" class="depth-mini-poster" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+          {% endfor %}
+        </div>
+      </button>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="abyss-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-lg">
+      <label class="form-label" for="iceberg-region">限定地区</label>
+      <select id="iceberg-region" class="form-select form-select-sm">
+        <option value="">全部地区</option>
+        {% for rg in regions %}
+          <option value="{{ rg }}" {% if region == rg %}selected{% endif %}>{{ rg }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg">
+      <label class="form-label" for="iceberg-platform">限定载体</label>
+      <select id="iceberg-platform" class="form-select form-select-sm">
+        <option value="">全部载体</option>
+        {% for pid, pname in platforms.items() %}
+          <option value="{{ pid }}" {% if platform == (pid | string) %}selected{% endif %}>{{ pname }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg">
+      <label class="form-label" for="iceberg-source">原作来源</label>
+      <select id="iceberg-source" class="form-select form-select-sm">
+        <option value="">全部来源</option>
+        {% for src in sources %}
+          <option value="{{ src }}" {% if source_type == src %}selected{% endif %}>{{ src }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg">
+      <label class="form-label" for="iceberg-genre">限定题材</label>
+      <select id="iceberg-genre" class="form-select form-select-sm">
+        <option value="">全部题材</option>
+        {% for g in genres %}
+          <option value="{{ g }}" {% if genre == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-lg">
+      <label class="form-label" for="iceberg-sort">层内排序</label>
+      <select id="iceberg-sort" class="form-select form-select-sm">
+        <option value="bgm_rank" {% if sort == 'bgm_rank' %}selected{% endif %}>Bangumi 官方排名</option>
+        <option value="reach" {% if sort == 'reach' %}selected{% endif %}>受众广度（高→低）</option>
+        <option value="score" {% if sort == 'score' %}selected{% endif %}>贝叶斯口碑优先</option>
+        <option value="obscure" {% if sort == 'obscure' %}selected{% endif %}>最深冷门优先</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="abyss-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div>
+    <h2 class="h4 m-0 text-light" id="iceberg-layer-heading">
+      <span class="tier-badge tier-{{ selected_tier }} me-2">{{ selected_layer.code }}</span>
+      {{ selected_layer.label }}
+      <small class="text-secondary ms-1">{{ selected_layer.range }}</small>
+    </h2>
+    <div class="small text-secondary mt-1" id="iceberg-layer-meta">
+      本层共 {{ total | amount }} 部（当前筛选全层共 {{ total_all | amount }} 部） · 第 {{ page }}/{{ pages }} 页
+    </div>
+  </div>
+  <div id="iceberg-pager" class="d-flex align-items-center">
+    {% if page > 1 %}
+      <a class="btn btn-sm btn-outline-abyss" href="{{ url_for('catalog.iceberg', tier=selected_tier, region=region, platform=platform, source=source_type, genre=genre, sort=sort, page=page-1) }}">上一页</a>
+    {% endif %}
+    <span class="text-secondary small mx-2">{{ page }} / {{ pages }}</span>
+    {% if page < pages %}
+      <a class="btn btn-sm btn-outline-abyss" href="{{ url_for('catalog.iceberg', tier=selected_tier, region=region, platform=platform, source=source_type, genre=genre, sort=sort, page=page+1) }}">下一页</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3" id="iceberg-grid">
+  {% for a in items %}
+    <div class="col-6 col-md-4 col-lg-3">
+      <a class="anime-card" href="{{ url_for('catalog.detail', anime_id=a.id) }}">
+        <div class="anime-cover-box">
+          <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="{{ a.title }}" class="anime-cover-bg" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+          <div class="anime-cover-overlay">
+            <span class="tier-badge tier-{{ a.tier }}">{{ tiers[a.tier] }}</span>
+            <span class="anime-cover-score">{% if a.bgm_rank %}#{{ a.bgm_rank }} · {% endif %}{{ a.score | decimal(1) if a.score is not none else '—' }}</span>
+          </div>
+        </div>
+        <div class="anime-card-body">
+          <div class="anime-title">{{ a.title }}</div>
+          <div class="anime-meta">{% if a.region %}{{ a.region }} · {% endif %}{{ platforms.get(a.platform, 'TV') }}{% if a.year %} · {{ a.year }}{% endif %} · 广度 {{ a.reach | decimal(1) }}</div>
+        </div>
+      </a>
+    </div>
+  {% else %}
+    <div class="col-12">
+      <div class="abyss-card p-4 text-center text-secondary">当前筛选条件下该分层暂无作品。</div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

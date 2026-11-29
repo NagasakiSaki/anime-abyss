@@ -1,0 +1,428 @@
+{% extends "base.html" %}
+{% block title %}{{ anime.title }} · Anime Abyss{% endblock %}
+
+{% block content %}
+<div class="abyss-hero">
+  <div class="row g-4 align-items-center">
+    <div class="col-md-4 col-lg-3">
+      <div class="rounded overflow-hidden border position-relative" style="border-color: var(--abyss-border-strong) !important; height: 340px; background: #071326;">
+        <img src="{{ url_for('catalog.cover_image', anime_id=anime.id, hd=1) }}" alt="{{ anime.title }} 封面" class="w-100 h-100 object-fit-cover" style="object-position: center 20%;" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+        <div class="position-absolute top-0 start-0 p-2">
+          <span class="tier-badge cover-badge-scrim tier-{{ anime.tier if anime.tier is not none else 'none' }}">
+            {{ tiers[anime.tier] if anime.tier is not none else '未分层' }}
+          </span>
+        </div>
+        <div class="position-absolute bottom-0 end-0 p-2">
+          <span class="anime-cover-score">{{ anime.score | decimal(1) if anime.score is not none else '未评分' }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8 col-lg-9">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2 text-secondary small">
+        <span class="badge bg-azure-lt">{{ platforms.get(anime.platform, 'TV') }}</span>
+        {% if anime.region %}
+          <a href="{{ url_for('catalog.discover', region=anime.region, sort='bgm_rank') }}" class="badge bg-purple-lt">{{ anime.region }}</a>
+        {% endif %}
+        {% if anime.source_type %}
+          <a href="{{ url_for('catalog.discover', source=anime.source_type, sort='bgm_rank') }}" class="badge bg-cyan-lt">{{ anime.source_type }}</a>
+        {% endif %}
+        <span>{{ anime.date if anime.date else '日期未知' }}</span>
+        <span>· Bangumi {% if anime.bgm_rank %}#{{ anime.bgm_rank }}{% else %}未排名{% endif %}</span>
+        {% if anime.synced_at %}
+          <span class="badge bg-green-lt">实时同步 {{ anime.synced_at.strftime('%m-%d %H:%M') }}</span>
+        {% endif %}
+      </div>
+      <h1 class="h1 text-light mb-1">{{ anime.title }}</h1>
+      {% if anime.name_cn and anime.name != anime.name_cn %}
+        <div class="text-secondary mb-2">{{ anime.name }}</div>
+      {% endif %}
+      {% if anime.directors or anime.studios %}
+        <div class="d-flex flex-wrap align-items-center gap-3 small text-secondary mb-3">
+          {% if anime.directors %}
+            <span>监督：<strong class="text-light">{{ anime.directors[:3] | join(' / ') }}</strong></span>
+          {% endif %}
+          {% if anime.studios %}
+            <span>制作：<strong class="text-light">{{ anime.studios[:2] | join(' / ') }}</strong></span>
+          {% endif %}
+          {% if anime.franchise_count is not none %}
+            <span>{% if anime.franchise_count == 0 %}独立原创/孤品{% else %}同系列关联 {{ anime.franchise_count }} 部{% endif %}</span>
+          {% endif %}
+        </div>
+      {% endif %}
+      <div class="mb-3">
+        {% for g in anime.genre_labels %}
+          <a href="{{ url_for('catalog.discover', genre=g) }}" class="genre-chip">{{ g }}</a>
+        {% endfor %}
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="https://bgm.tv/subject/{{ anime.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-abyss">
+          <i data-lucide="external-link" class="lucide-sm" aria-hidden="true"></i>
+          <span>前往 Bangumi 详情页</span>
+        </a>
+        <a href="{{ url_for('catalog.compare', ids=anime.id) }}" class="btn btn-sm btn-outline-abyss">加入对比</a>
+        <form method="post" action="{{ url_for('catalog.refresh_anime', anime_id=anime.id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm btn-outline-abyss">同步实时数据</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="abyss-kpi">
+      <div class="abyss-kpi-label">受众广度百分位</div>
+      <div class="abyss-kpi-value text-info">{{ anime.reach | decimal(1) }}</div>
+      <div class="abyss-kpi-sub">{% if anime.cohort_reach is not none %}同类同年代 {{ anime.cohort_reach | decimal(1) }}{% else %}小众度 {{ (100 - anime.reach) | decimal(1) if anime.reach is not none else '—' }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="abyss-kpi">
+      <div class="abyss-kpi-label">贝叶斯口碑</div>
+      <div class="abyss-kpi-value text-warning">{{ anime.bayes_score | decimal(2) if anime.bayes_score is not none else '未评分' }}</div>
+      <div class="abyss-kpi-sub">原始 {{ anime.score | decimal(1) }} · {{ anime.rating_count | amount }} 人评</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="abyss-kpi">
+      <div class="abyss-kpi-label">两极分化 / 分歧 σ</div>
+      <div class="abyss-kpi-value">{{ anime.polarization | decimal(1) if anime.polarization is not none else '样本不足' }}</div>
+      <div class="abyss-kpi-sub">σ = {{ anime.dispersion | decimal(2) if anime.dispersion is not none else '—' }}{% if entropy %} · 熵 {{ entropy }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="abyss-kpi">
+      <div class="abyss-kpi-label">完播率 / 弃番率</div>
+      <div class="abyss-kpi-value">{{ completion_pct ~ '%' if completion_pct is not none else '—' }}</div>
+      <div class="abyss-kpi-sub">弃番 {{ drop_pct ~ '%' if drop_pct is not none else '—' }} · 收藏 {{ anime.collection_count | amount }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="abyss-card mb-4">
+      <div class="abyss-card-header">
+        <h2 class="h4 m-0 text-light">1–10 评分分布</h2>
+        <span class="small text-secondary">{{ anime.rating_count | amount }} 票</span>
+      </div>
+      <div class="abyss-card-body">
+        <div id="detail-ratings-chart" class="abyss-chart-sm"></div>
+      </div>
+    </div>
+
+    <div class="abyss-card mb-4">
+      <div class="abyss-card-header">
+        <div>
+          <h2 class="h4 m-0 text-light">Bangumi 评分用户资历透视（好评 vs 差评）</h2>
+          <div class="small text-secondary">
+            {% if rater_insight %}
+              抽样 {{ rater_insight.sample_size }} 位公开评分用户（共 {{ rater_insight.total_comments | amount }} 条评论） · 更新 {{ rater_insight.fetched_at }}（7天缓存）
+            {% else %}
+              按需抽样近期与历史公开评分用户的注册年限，区分好评（8–10）与差评（1–5）受众资历
+            {% endif %}
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('catalog.analyze_raters', anime_id=anime.id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm {% if rater_insight %}btn-outline-abyss{% else %}btn-abyss{% endif %}">
+            {{ '重新抽样' if rater_insight else '透视评分用户资历' }}
+          </button>
+        </form>
+      </div>
+      <div class="abyss-card-body">
+        {% if rater_insight %}
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <span class="badge {% if rater_insight.verdict_tone == 'pos' %}bg-green-lt{% elif rater_insight.verdict_tone == 'neg' %}bg-red-lt{% else %}bg-azure-lt{% endif %} py-2 px-3">
+              {{ rater_insight.verdict_label }}
+            </span>
+            <span class="small text-secondary">
+              资历偏移 <strong class="{% if rater_insight.veteran_shift > 0 %}text-success{% elif rater_insight.veteran_shift < 0 %}text-danger{% else %}text-light{% endif %}">{{ '+' if rater_insight.veteran_shift > 0 else '' }}{{ rater_insight.veteran_shift | decimal(2) }}</strong>
+              · 婆罗门参考修正 <strong class="{% if rater_insight.brahmin_delta > 0 %}text-success{% elif rater_insight.brahmin_delta < 0 %}text-danger{% else %}text-light{% endif %}">{{ '+' if rater_insight.brahmin_delta > 0 else '' }}{{ rater_insight.brahmin_delta | decimal(2) }}</strong>
+            </span>
+          </div>
+
+          <div class="row g-2 text-center mb-3 small">
+            <div class="col-4">
+              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.48);">
+                <div class="text-secondary" style="font-size:0.74rem;">资历加权均分</div>
+                <div class="fs-4 fw-bold text-warning">{{ rater_insight.weighted_mean | decimal(2) }}</div>
+                <div class="text-secondary" style="font-size:0.72rem;">抽样原始 {{ rater_insight.raw_mean | decimal(2) }}</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.48);">
+                <div class="text-secondary" style="font-size:0.74rem;">老号均分（≥3年）</div>
+                <div class="fs-4 fw-bold text-info">{{ rater_insight.veteran_mean | decimal(2) if rater_insight.veteran_mean is not none else '—' }}</div>
+                <div class="text-secondary" style="font-size:0.72rem;">{{ rater_insight.veteran_count }} 位老用户</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.48);">
+                <div class="text-secondary" style="font-size:0.74rem;">新号均分（&lt;1年）</div>
+                <div class="fs-4 fw-bold text-purple">{{ rater_insight.newbie_mean | decimal(2) if rater_insight.newbie_mean is not none else '—' }}</div>
+                <div class="text-secondary" style="font-size:0.72rem;">{{ rater_insight.newbie_count }} 位新用户</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-2 small">
+            <div class="col-md-6">
+              <div class="p-2 px-3 rounded border" style="border-color: rgba(52, 211, 153, 0.35) !important; background: rgba(16, 185, 129, 0.08);">
+                <div class="d-flex justify-content-between text-light mb-1">
+                  <strong>好评用户（8–10 分）</strong>
+                  <span>{{ rater_insight.pos_count }} 人</span>
+                </div>
+                <div class="text-secondary" style="font-size:0.76rem;">
+                  平均注册 <strong class="text-light">{{ rater_insight.pos_avg_years | decimal(1) ~ ' 年' if rater_insight.pos_avg_years is not none else '—' }}</strong>
+                  · 老号占比 <strong class="text-success">{{ rater_insight.pos_veteran_pct | decimal(1) ~ '%' if rater_insight.pos_veteran_pct is not none else '—' }}</strong>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="p-2 px-3 rounded border" style="border-color: rgba(251, 113, 133, 0.35) !important; background: rgba(244, 63, 94, 0.08);">
+                <div class="d-flex justify-content-between text-light mb-1">
+                  <strong>差评用户（1–5 分）</strong>
+                  <span>{{ rater_insight.neg_count }} 人</span>
+                </div>
+                <div class="text-secondary" style="font-size:0.76rem;">
+                  平均注册 <strong class="text-light">{{ rater_insight.neg_avg_years | decimal(1) ~ ' 年' if rater_insight.neg_avg_years is not none else '—' }}</strong>
+                  · 老号占比 <strong class="text-danger">{{ rater_insight.neg_veteran_pct | decimal(1) ~ '%' if rater_insight.neg_veteran_pct is not none else '—' }}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% if rater_insight.pos_neg_age_gap is not none %}
+            <div class="small text-secondary mt-2">
+              好评与差评注册年数剪刀差：<strong class="text-light">{{ '+' if rater_insight.pos_neg_age_gap > 0 else '' }}{{ rater_insight.pos_neg_age_gap | decimal(2) }} 年</strong>（正值表示给好评的用户比给差评的更资深，负值则相反）。
+            </div>
+          {% endif %}
+        {% else %}
+          <p class="text-secondary small mb-0">
+            点击右上角「透视评分用户资历」，仅发 1–2 次轻量官方接口请求抽样约 100 位 Bangumi 评分用户的注册时间（<code>joinedAt</code>），即时对比老号/新号评分差异与好评/差评人群资历，结果本地缓存 7 天。
+          </p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="abyss-card mb-4">
+      <div class="abyss-card-header">
+        <h2 class="h4 m-0 text-light">作品简介与五态收藏</h2>
+        <a href="https://bgm.tv/subject/{{ anime.id }}" target="_blank" rel="noopener noreferrer" class="small">bgm.tv/subject/{{ anime.id }} ↗</a>
+      </div>
+      <div class="abyss-card-body">
+        <p class="text-secondary mb-3" style="white-space: pre-line; line-height: 1.75;">{{ anime.summary if anime.summary else '官方归档暂无简介。' }}</p>
+        <div class="row g-2 text-center">
+          {% for key, label in statuses.items() %}
+            <div class="col">
+              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.5);">
+                <div class="small text-secondary">{{ label }}</div>
+                <div class="fw-bold text-light">{{ favorites.get(key, 0) | amount }}</div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        {% if cohort_note %}
+          <div class="small text-secondary mt-3">{{ cohort_note }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="abyss-card">
+      <div class="abyss-card-header">
+        <div>
+          <h2 class="h4 m-0 text-light">Bangumi 条目详细信息</h2>
+          <div class="small text-secondary">完整保留 Bangumi 官方 Infobox 制作信息与社区标签</div>
+        </div>
+        <a href="https://bgm.tv/subject/{{ anime.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-abyss">
+          <i data-lucide="external-link" class="lucide-sm" aria-hidden="true"></i>
+          <span>在 Bangumi 打开</span>
+        </a>
+      </div>
+      <div class="abyss-card-body">
+        {% if anime.infobox %}
+          {% set primary_info = anime.infobox[:12] %}
+          {% set extra_info = anime.infobox[12:] %}
+          <div class="row g-2 small mb-2">
+            {% for row in primary_info %}
+              <div class="col-md-6">
+                <div class="p-2 rounded border h-100" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.45);">
+                  <div class="text-secondary" style="font-size:0.74rem;">{{ row["key"] }}</div>
+                  <div class="text-light" style="word-break: break-word;">
+                    {% for v in row["values"] %}
+                      {% if v.startswith('http://') or v.startswith('https://') %}
+                        <a href="{{ v }}" target="_blank" rel="noopener noreferrer">{{ v }}</a>
+                      {% else %}
+                        {{ v }}
+                      {% endif %}
+                      {% if not loop.last %}<span class="text-secondary"> / </span>{% endif %}
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          {% if extra_info %}
+            <details class="abyss-details mt-2">
+              <summary>
+                <span>展开更多制作人员与条目字段（共 {{ extra_info | length }} 项）</span>
+                <span class="small text-secondary fw-normal">展开 / 收起</span>
+              </summary>
+              <div class="row g-2 small mt-1">
+                {% for row in extra_info %}
+                  <div class="col-md-6">
+                    <div class="p-2 rounded border h-100" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.42);">
+                      <div class="text-secondary" style="font-size:0.74rem;">{{ row["key"] }}</div>
+                      <div class="text-light" style="word-break: break-word;">{{ row["values"] | join(' / ') }}</div>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            </details>
+          {% endif %}
+        {% else %}
+          <p class="text-secondary small mb-2">当前快照暂未记录更多 Infobox 字段，可点击「同步实时数据」或前往 Bangumi 原条目查看。</p>
+        {% endif %}
+
+        {% if anime.source_tags %}
+          <div class="mt-3 pt-3 border-top" style="border-color: var(--abyss-border) !important;">
+            <div class="small text-secondary mb-2">Bangumi 原始社区标签</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for tag in anime.source_tags[:24] %}
+                <span class="genre-chip">{{ tag }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="abyss-card mb-4">
+      <div class="abyss-card-header">
+        <h2 class="h4 m-0 text-light">我的观影记录</h2>
+      </div>
+      <div class="abyss-card-body">
+        {% if current_user.is_authenticated %}
+          <form method="post" action="{{ url_for('library.save_entry') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="anime_id" value="{{ anime.id }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label" for="entry-status">状态</label>
+                <select id="entry-status" name="status" class="form-select form-select-sm" required>
+                  {% for key, label in statuses.items() %}
+                    <option value="{{ key }}" {% if entry and entry.status == key %}selected{% elif not entry and key == 'done' %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="entry-score">个人评分</label>
+                <select id="entry-score" name="score" class="form-select form-select-sm">
+                  <option value="">暂不评分</option>
+                  {% for s in range(10, 0, -1) %}
+                    <option value="{{ s }}" {% if entry and entry.score == s %}selected{% endif %}>{{ s }} 分</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            <div class="mb-3">
+              <textarea id="entry-notes" name="notes" rows="2" maxlength="1000" class="form-control form-control-sm" placeholder="一句话短评或标记备注...">{{ entry.notes if entry else '' }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-abyss btn-sm w-100">{{ '更新观影记录' if entry else '加入我的列表' }}</button>
+          </form>
+          {% if entry %}
+            <form method="post" action="{{ url_for('library.remove_entry', anime_id=anime.id) }}" class="mt-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <button type="submit" class="btn btn-outline-danger btn-sm w-100">从列表移除</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <p class="text-secondary small mb-3">登录后可收藏、评分，并生成你的个人二次元成分报告。</p>
+          <a href="{{ url_for('accounts.login_view', next=request.path) }}" class="btn btn-abyss btn-sm w-100">立即登录</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="abyss-card">
+      <div class="abyss-card-header">
+        <div>
+          <h2 class="h4 m-0 text-light">婆罗门指数（v3 五维模型）</h2>
+          <div class="text-secondary small">小众 × 贝叶斯口碑 × 年代 × 两极争议 × 硬核含金量</div>
+        </div>
+        <div class="display-6 fw-bold text-purple" data-live-brahmin>{{ breakdown.score | decimal(2) }}</div>
+      </div>
+      {% if rater_insight and adjusted_brahmin is not none %}
+        <div class="px-3 py-2 border-bottom small d-flex justify-content-between align-items-center" style="border-color: var(--abyss-border) !important; background: rgba(34, 211, 238, 0.06);">
+          <span class="text-secondary">含 Bangumi 评分者资历修正后参考值</span>
+          <strong class="text-info">{{ adjusted_brahmin | decimal(2) }} <span class="fw-normal text-secondary">({{ '+' if rater_insight.brahmin_delta > 0 else '' }}{{ rater_insight.brahmin_delta | decimal(2) }})</span></strong>
+        </div>
+      {% endif %}
+      <div class="abyss-card-body">
+        {% if weight_error %}
+          <div class="alert alert-danger small py-2">{{ weight_error }}</div>
+        {% endif %}
+        {% set hc = breakdown.hardcore_details %}
+        <div class="row g-2 text-center mb-3 small">
+          <div class="col-4">
+            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.45);">
+              <div class="text-secondary" style="font-size:0.72rem;">行为含金量</div>
+              <div class="fw-bold text-info">{{ hc.behavior_score | decimal(1) if hc.behavior_score is not none else '—' }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.45);">
+              <div class="text-secondary" style="font-size:0.72rem;">鉴赏标签浓度</div>
+              <div class="fw-bold text-warning">{{ hc.craft_score | decimal(1) if hc.craft_score is not none else '—' }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.45);">
+              <div class="text-secondary" style="font-size:0.72rem;">独立与作者性</div>
+              <div class="fw-bold text-purple">{{ hc.independence_score | decimal(1) if hc.independence_score is not none else '—' }}</div>
+            </div>
+          </div>
+        </div>
+        <details class="abyss-details" open>
+          <summary>
+            <span>自定义五维权重试算</span>
+            <span class="small text-secondary fw-normal">拖动实时生效</span>
+          </summary>
+          <form method="get" action="{{ url_for('catalog.detail', anime_id=anime.id) }}" data-weight-form>
+            {% set w_names = ['w_obscurity', 'w_score', 'w_age', 'w_dispersion', 'w_hardcore'] %}
+            {% for comp in breakdown.components %}
+              <div class="mb-3">
+                <div class="d-flex justify-content-between small mb-1">
+                  <span class="text-light">{{ comp.name }}
+                    {% if comp.value is not none %}
+                      <strong class="text-info ms-1">{{ comp.value }}</strong>
+                    {% else %}
+                      <span class="text-warning ms-1">缺失</span>
+                    {% endif %}
+                  </span>
+                  <span class="text-secondary">权 <strong data-weight-val="{{ w_names[loop.index0] }}">{{ comp.raw_weight | int }}</strong>（<span data-eff-val="{{ w_names[loop.index0] }}">{{ comp.effective_weight }}%</span>）</span>
+                </div>
+                <input type="range" class="form-range" min="0" max="100" step="5"
+                       name="{{ w_names[loop.index0] }}"
+                       value="{{ comp.raw_weight | int }}"
+                       data-comp-val="{{ '' if comp.value is none else comp.value }}">
+              </div>
+            {% endfor %}
+            <div class="alert alert-danger small py-2 d-none" data-weight-error>五项权重不能同时为 0。</div>
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-sm btn-abyss flex-grow-1">锁定权重</button>
+              <a href="{{ url_for('catalog.detail', anime_id=anime.id) }}" class="btn btn-sm btn-outline-abyss">恢复默认</a>
+            </div>
+          </form>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="abyss-page-data" type="application/json">{{ {"page": "detail", "ratings_series": ratings_series} | tojson }}</script>
+{% endblock %}

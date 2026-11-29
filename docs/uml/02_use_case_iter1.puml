@@ -1,0 +1,42 @@
+@startuml 02_use_case_iter1
+left to right direction
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam monochrome true
+
+title Anime Abyss 第 1 迭代周期用例图（8 个核心闭环用例）
+
+actor "访客\n(Guest)" as Guest
+actor "注册用户\n(RegisteredUser)" as User
+actor "管理员\n(Administrator)" as Admin
+
+Guest <|-- User
+User <|-- Admin
+
+rectangle "Anime Abyss（迭代 1 核心范围）" {
+  usecase "UC02 登录系统" as UC02
+  usecase "UC03 搜索与筛选动画" as UC03
+  usecase "UC05 查看受众广度排行" as UC05
+  usecase "UC07 查看动画数据图表" as UC07
+  usecase "UC08 探索动画冰山" as UC08
+  usecase "UC09 添加观影记录" as UC09
+  usecase "UC12 生成个人偏好报告" as UC12
+  usecase "UC15 导入与更新数据集" as UC15
+}
+
+Guest --> UC03
+Guest --> UC05
+Guest --> UC07
+Guest --> UC08
+
+User --> UC02
+User --> UC09
+User --> UC12
+
+Admin --> UC15
+
+UC09 ..> UC02 : <<include>>
+UC12 ..> UC02 : <<include>>
+UC15 ..> UC02 : <<include>>
+@enduml

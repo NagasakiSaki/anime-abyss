@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}多作品多维对比 · Anime Abyss{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h2 text-light mb-1">多部动画作品多维度对比</h1>
+    <div class="text-secondary small">选择 2–4 部动画，在同一快照基准（{{ as_of }}）下对比受众广度、口碑、分歧、婆罗门指数与 1–10 评分曲线。</div>
+  </div>
+</div>
+
+{% set current_ids = items | map(attribute='anime') | map(attribute='id') | list %}
+<div class="abyss-card p-3 mb-4">
+  <div class="row g-3 align-items-center">
+    <div class="col-md-5 position-relative" data-anime-picker="compare" data-current-ids="{{ current_ids | join(',') }}">
+      <label class="form-label" for="compare-search">搜索并添加动画（最多 4 部）</label>
+      <input id="compare-search" type="text" class="form-control form-control-sm" placeholder="输入动画名称，如 星际牛仔 / 吹响吧 / 命运石之门..." autocomplete="off">
+      <div class="picker-results d-none"></div>
+    </div>
+    <div class="col-md-7">
+      <div class="form-label">已选对比作品（{{ items | length }} / 4）</div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for item in items %}
+          {% set remaining = current_ids | reject('equalto', item.anime.id) | list %}
+          <span class="badge bg-azure-lt py-2 px-2 d-inline-flex align-items-center gap-2">
+            <a href="{{ url_for('catalog.detail', anime_id=item.anime.id) }}" class="text-light">{{ item.anime.title }}</a>
+            <a href="{{ url_for('catalog.compare', ids=remaining | join(',')) }}" class="text-danger fw-bold" title="移除">×</a>
+          </span>
+        {% else %}
+          <span class="text-secondary small">尚未选择作品。快速试试：
+            <a href="{{ url_for('catalog.compare', ids='253,115908') }}">《星际牛仔》vs《吹响吧！上低音号》</a>
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if items | length >= 2 %}
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <div class="abyss-card h-100">
+        <div class="abyss-card-header">
+          <h2 class="h4 m-0 text-light">1–10 评分占比分布曲线对比</h2>
+        </div>
+        <div class="abyss-card-body">
+          <div id="compare-curve-chart" class="abyss-chart"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="abyss-card h-100">
+        <div class="abyss-card-header">
+          <h2 class="h4 m-0 text-light">受众广度 / 婆罗门指数 / 口碑横向对比</h2>
+        </div>
+        <div class="abyss-card-body">
+          <div id="compare-metric-chart" class="abyss-chart"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="abyss-card">
+    <div class="abyss-card-header">
+      <h2 class="h4 m-0 text-light">核心指标并列对比表</h2>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>维度</th>
+            {% for item in items %}
+              <th>
+                <div class="d-flex align-items-center gap-2">
+                  <img src="{{ url_for('catalog.cover_image', anime_id=item.anime.id) }}" alt="" loading="lazy" referrerpolicy="no-referrer" class="rounded flex-shrink-0" style="width:34px;height:46px;object-fit:cover;background:#071326;" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+                  <a href="{{ url_for('catalog.detail', anime_id=item.anime.id) }}" class="text-light">{{ item.anime.title }}</a>
+                </div>
+              </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-secondary">载体与发行年</td>
+            {% for item in items %}<td>{{ platforms.get(item.anime.platform, '其他') }} · {{ item.anime.year or '未知' }}</td>{% endfor %}
+          </tr>
+          <tr>
+            <td class="text-secondary">冰山层级</td>
+            {% for item in items %}<td><span class="tier-badge tier-{{ item.anime.tier if item.anime.tier is not none else 'none' }}">{{ item.tier_label }}</span></td>{% endfor %}
+          </tr>
+          <tr>
+            <td class="text-secondary">全站受众广度</td>
+            {% for item in items %}<td class="text-info fw-semibold">{{ item.anime.reach | decimal(2) }}</td>{% endfor %}
+          </tr>
+          <tr>
+            <td class="text-secondary">同类同年代广度</td>
+            {% for item in items %}<td>{{ item.anime.cohort_reach | decimal(2) }}</td>{% endfor %}
+          </tr>
+          <tr>
+            <td class="text-secondary">Bangumi 评分 / 排名</td>
+            {% for item in items %}<td class="text-warning fw-semibold">{{ item.anime.score | decimal(1) }} <span class="text-secondary small">(#{{ item.anime.bgm_rank or '—' }})</span></td>{% endfor %}
+          </tr>
+          <tr>
+            <td class="text-secondary">收藏总数 / 评分人数</td>
+            {% for item in items %}<td>{{ item.anime.collection_count | amount }} / {{ item.anime.rating_count | amount }}</td>{% endfor %}
+          </tr>
+          <tr>
+            <td class="text-secondary">评分分歧 σ</td>
+            {% for item in items %}<td>{{ item.anime.dispersion | decimal(3) if item.anime.dispersion is not none else '样本不足' }}</td>{% endfor %}
+          </tr>
+          <tr>
+            <td class="text-secondary">婆罗门指数（默认权重）</td>
+            {% for item in items %}<td class="text-purple fw-semibold">{{ item.breakdown.score | decimal(2) }}</td>{% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <script id="abyss-page-data" type="application/json">{{ {"page": "compare", "chart_payload": chart_payload} | tojson }}</script>
+{% else %}
+  <div class="abyss-card p-5 text-center">
+    <h3 class="text-light">请至少选择 2 部动画开启多维对比</h3>
+    <p class="text-secondary mb-3">你可以在上方搜索框中添加作品，或在发现页/详情页点击「加入对比」。</p>
+    <a href="{{ url_for('catalog.discover') }}" class="btn btn-abyss">去发现页挑选作品</a>
+  </div>
+{% endif %}
+{% endblock %}

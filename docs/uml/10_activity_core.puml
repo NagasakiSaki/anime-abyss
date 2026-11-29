@@ -1,0 +1,52 @@
+@startuml 10_activity_core
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam monochrome true
+
+title 核心业务活动图：Bangumi 快照原子导入流程（UC15）
+
+start
+:管理员选定本地 dump-*.zip 归档;
+:计算文件 SHA-256 与快照日期;
+
+if (SHA-256 已存在且状态为 published?) then (是)
+  :返回幂等提示「该归档已发布」;
+  stop
+else (否)
+endif
+
+if (快照日期早于当前已发布版本?) then (是)
+  :记录 failed 日志并拒绝回退;
+  stop
+else (否)
+  :开启 SQLite BEGIN IMMEDIATE 事务;
+  :将旧 anime.active 置为 False 并清空 anime_genre;
+  repeat
+    :流式读取 subject.jsonlines 下一行;
+    if (type==2 且 nsfw==False 且非 R18?) then (是)
+      :校验字段、构建 RatingHistogram、映射受控题材;
+      :累积至当前 500 条写入批次;
+      if (批次满 500 条?) then (是)
+        :批量 Upsert anime 与插入 anime_genre;
+      endif
+    else (否)
+      :跳过非目标条目并累加计数;
+    endif
+  repeat while (还有剩余行?) is (是)
+  -> 否;
+
+  if (有效动画数 == 0 或读取发生异常?) then (是)
+    :ROLLBACK 事务（保持上一快照可查）;
+    :独立事务写入 ImportRun(status="failed");
+    :向管理员展示错误诊断;
+    stop
+  else (否)
+    :写入尾部剩余批次;
+    :调用 GlobalReach 与 CohortReach 计算广度百分位与冰山 tier;
+    :批量回写指标列并写入 ImportRun(status="published");
+    :COMMIT 事务;
+    :提示新快照发布成功;
+    stop
+  endif
+endif
+@enduml

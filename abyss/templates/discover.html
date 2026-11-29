@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}动画发现与检索 · Anime Abyss{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h2 text-light mb-1">动画发现</h1>
+    <div class="text-secondary small">共 {{ total | amount }} 部匹配 · 第 {{ page }} / {{ pages }} 页</div>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="abyss-pills">
+      <a class="abyss-pill {% if not region %}active{% endif %}" href="{{ url_for('catalog.discover', q=q, preset=preset, platform=platform, decade=decade, genre=genre, source=source_type, tier=tier, sort=sort) }}">全部地区</a>
+      {% for rg in regions %}
+        <a class="abyss-pill {% if region == rg %}active{% endif %}" href="{{ url_for('catalog.discover', q=q, preset=preset, region=rg, platform=platform, decade=decade, genre=genre, source=source_type, tier=tier, sort=sort) }}">{{ rg }}</a>
+      {% endfor %}
+    </div>
+    {% if q or platform or decade or genre or region or source_type or tier or preset %}
+      <a href="{{ url_for('catalog.discover') }}" class="btn btn-sm btn-outline-abyss">清空筛选</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="abyss-card p-3 mb-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="small text-secondary fw-semibold">一键精选：</span>
+      <div class="abyss-pills">
+        <a class="abyss-pill {% if not preset %}active{% endif %}"
+           href="{{ url_for('catalog.discover', q=q, region=region, platform=platform, decade=decade, genre=genre, source=source_type, tier=tier) }}">全部作品</a>
+        {% for pkey, pinfo in presets.items() %}
+          <a class="abyss-pill {% if preset == pkey %}active{% endif %}"
+             href="{{ url_for('catalog.discover', preset=pkey, region=region, platform=platform, decade=decade, genre=genre, source=source_type) }}"
+             title="准入门槛：{{ pinfo.rule_text }}">
+            <i data-lucide="{{ pinfo.icon }}" class="lucide-sm" aria-hidden="true"></i>
+            <span>{{ pinfo.label }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% if active_preset %}
+    <div class="mt-2 pt-2 border-top small d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-color: var(--abyss-border) !important;">
+      <span class="text-light">
+        已启用「<strong class="text-info">{{ active_preset.label }}</strong>」准入门槛：<span class="text-secondary">{{ active_preset.rule_text }}（自动过滤低票数噪音）</span>
+      </span>
+      <a href="{{ url_for('catalog.discover', region=region, platform=platform, decade=decade, genre=genre, source=source_type) }}" class="small">取消预设</a>
+    </div>
+  {% endif %}
+</div>
+
+<form method="get" action="{{ url_for('catalog.discover') }}" class="abyss-card p-3 mb-4">
+  {% if preset %}<input type="hidden" name="preset" value="{{ preset }}">{% endif %}
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label" for="q">关键词</label>
+      <input id="q" name="q" type="text" class="form-control form-control-sm" value="{{ q }}" placeholder="中文名 / 原名...">
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="region">地区</label>
+      <select id="region" name="region" class="form-select form-select-sm">
+        <option value="">全部地区</option>
+        {% for rg in regions %}
+          <option value="{{ rg }}" {% if region == rg %}selected{% endif %}>{{ rg }}</option>
+        {% endfor %}
+        <option value="unknown" {% if region == 'unknown' %}selected{% endif %}>未标注</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="platform">载体</label>
+      <select id="platform" name="platform" class="form-select form-select-sm">
+        <option value="">全部载体</option>
+        {% for pid, pname in platforms.items() %}
+          <option value="{{ pid }}" {% if platform == (pid | string) %}selected{% endif %}>{{ pname }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="source">原作来源</label>
+      <select id="source" name="source" class="form-select form-select-sm">
+        <option value="">全部来源</option>
+        {% for src in sources %}
+          <option value="{{ src }}" {% if source_type == src %}selected{% endif %}>{{ src }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="sort">排序</label>
+      <select id="sort" name="sort" class="form-select form-select-sm">
+        <option value="bgm_rank" {% if sort == 'bgm_rank' %}selected{% endif %}>Bangumi 官方排名</option>
+        <option value="reach" {% if sort == 'reach' %}selected{% endif %}>受众广度</option>
+        <option value="score" {% if sort == 'score' %}selected{% endif %}>贝叶斯口碑（高→低）</option>
+        <option value="score_asc" {% if sort == 'score_asc' %}selected{% endif %}>评分从低到高（避雷）</option>
+        <option value="polarization" {% if sort == 'polarization' %}selected{% endif %}>两极争议度</option>
+        <option value="hardcore" {% if sort == 'hardcore' %}selected{% endif %}>硬核含金量</option>
+        <option value="obscure" {% if sort == 'obscure' %}selected{% endif %}>冷门深度</option>
+        <option value="ratings" {% if sort == 'ratings' %}selected{% endif %}>评分人数</option>
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>最新发行</option>
+        <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>最早发行</option>
+      </select>
+    </div>
+    <div class="col-md-1">
+      <button type="submit" class="btn btn-sm btn-abyss w-100">筛选</button>
+    </div>
+  </div>
+  <div class="row g-2 align-items-end mt-1">
+    <div class="col-6 col-md-4">
+      <label class="form-label" for="genre">题材</label>
+      <select id="genre" name="genre" class="form-select form-select-sm">
+        <option value="">全部题材</option>
+        {% for g in genres %}
+          <option value="{{ g }}" {% if genre == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4">
+      <label class="form-label" for="decade">年代</label>
+      <select id="decade" name="decade" class="form-select form-select-sm">
+        <option value="">全部年代</option>
+        {% for d in decades %}
+          <option value="{{ d }}" {% if decade == (d | string) %}selected{% endif %}>{{ d }}s</option>
+        {% endfor %}
+        <option value="pre1960" {% if decade == 'pre1960' %}selected{% endif %}>1960前</option>
+        <option value="unknown" {% if decade == 'unknown' %}selected{% endif %}>未知</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="tier">深渊层级</label>
+      <select id="tier" name="tier" class="form-select form-select-sm">
+        <option value="">全部层级</option>
+        {% for t_label in tiers %}
+          <option value="{{ loop.index0 }}" {% if tier == (loop.index0 | string) %}selected{% endif %}>{{ t_label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+</form>
+
+{% if items %}
+  <div class="row g-3 mb-4">
+    {% for a in items %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <div class="anime-card">
+          <a href="{{ url_for('catalog.detail', anime_id=a.id) }}" class="anime-cover-box">
+            <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="{{ a.title }}" class="anime-cover-bg" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+            <div class="anime-cover-overlay">
+              <span class="tier-badge tier-{{ a.tier if a.tier is not none else 'none' }}">{{ tiers[a.tier] if a.tier is not none else '未分层' }}</span>
+              <span class="anime-cover-score">{% if a.bgm_rank %}#{{ a.bgm_rank }} · {% endif %}{{ a.score | decimal(1) if a.score is not none else '—' }}</span>
+            </div>
+          </a>
+          <div class="anime-card-body">
+            <a href="{{ url_for('catalog.detail', anime_id=a.id) }}" class="anime-title">{{ a.title }}</a>
+            <div class="anime-meta">
+              {% if a.region %}{{ a.region }} · {% endif %}{{ platforms.get(a.platform, 'TV') }}{% if a.year %} · {{ a.year }}{% endif %}{% if a.source_type %} · {{ a.source_type }}{% endif %}
+            </div>
+            <div class="mt-2 d-flex justify-content-between align-items-center gap-1">
+              <div class="text-truncate">
+                {% for g in a.genre_labels[:2] %}
+                  <span class="genre-chip">{{ g }}</span>
+                {% endfor %}
+              </div>
+              <a href="{{ url_for('catalog.compare', ids=a.id) }}" class="small text-secondary text-nowrap">对比</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if pages > 1 %}
+    <nav class="d-flex justify-content-center align-items-center gap-2" aria-label="分页导航">
+      {% if page > 1 %}
+        <a class="btn btn-sm btn-outline-abyss" href="{{ url_for('catalog.discover', q=q, preset=preset, region=region, platform=platform, source=source_type, decade=decade, genre=genre, tier=tier, sort=sort, page=page-1) }}">上一页</a>
+      {% endif %}
+      <span class="text-secondary small px-2">{{ page }} / {{ pages }}</span>
+      {% if page < pages %}
+        <a class="btn btn-sm btn-outline-abyss" href="{{ url_for('catalog.discover', q=q, preset=preset, region=region, platform=platform, source=source_type, decade=decade, genre=genre, tier=tier, sort=sort, page=page+1) }}">下一页</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="abyss-card p-5 text-center">
+    <h3 class="text-light">没有符合当前条件的动画</h3>
+    <p class="text-secondary mb-3">试试放宽年代、题材或关键词。</p>
+    <a href="{{ url_for('catalog.discover') }}" class="btn btn-abyss">重置筛选</a>
+  </div>
+{% endif %}
+{% endblock %}

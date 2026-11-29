@@ -1,0 +1,18 @@
+/.venv/
+/instance/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+.env
+dump-*.zip
+
+# Local course templates, reports & EA project binaries
+/*.docx
+/*.xlsx
+/docs/*.docx
+/docs/*.pdf
+/docs/COURSE_REPORT_DRAFT.md
+/docs/ea/*.eap
+/docs/ea/*.ldb

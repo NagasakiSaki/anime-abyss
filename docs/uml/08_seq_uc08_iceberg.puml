@@ -1,0 +1,37 @@
+@startuml 08_seq_uc08_iceberg
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam monochrome true
+autonumber
+
+title 时序图：UC08 访客探索动画冰山与受众分层筛选
+
+actor "访客" as Guest
+boundary "CatalogView\n(IcebergPage)" as View
+control "AnalyticsController" as Ctrl
+entity "ImportRun" as Run
+entity "Anime" as Anime
+entity "AnimeGenre" as Genre
+
+Guest -> View : 访问 GET /iceberg?tier=4&platform=1
+View -> View : 解析并校验 tier(0..4)、platform、genre、page
+View -> Ctrl : iceberg_summary(tier, filters, page)
+
+Ctrl -> Run : 获取最新已发布快照日期与样本基准
+Run --> Ctrl : 返回 snapshot
+Ctrl -> Anime : 按 active=True 及过滤条件分组统计 5 个 tier 的作品数量
+Anime --> Ctrl : 返回五层计数 [tier0..tier4]
+Ctrl -> Anime : 查询选中 tier 的分页作品列表 (按 reach / id 稳定排序)
+Anime -> Genre : 预加载作品受控题材标签
+Anime --> Ctrl : 返回分页作品集与总数
+
+Ctrl --> View : 返回五层汇总 + 当前层级作品页 + 口径说明
+View --> Guest : 渲染五段响应式 SVG 冰山图与深渊作品卡片列表
+
+Guest -> View : 点击另一冰山层 (或键盘 Enter 聚焦)
+View -> Ctrl : 异步请求 GET /api/iceberg?tier=2&...
+Ctrl -> Anime : 查询新层级分页数据
+Anime --> Ctrl : 返回 JSON 作品列表与分页信息
+Ctrl --> View : 返回 JSON 响应
+View --> Guest : 更新冰山高亮状态并局部刷新作品列表
+@enduml

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}管理员数据导入 · Anime Abyss{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h2 text-light mb-1">Bangumi 官方归档管理控制台</h1>
+    <div class="text-secondary small">仅允许导入放置在 <code>instance/incoming/</code> 且符合官方命名的 <code>dump-*.zip</code> 归档，采用单事务原子发布与失败自动回滚。</div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header">
+        <h2 class="h4 m-0 text-light">本地归档手动发布</h2>
+      </div>
+      <div class="abyss-card-body">
+        {% if archives %}
+          <form method="post" action="{{ url_for('admin.imports') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="import_local">
+            <div class="mb-3">
+              <label class="form-label" for="archive">选择本地归档文件</label>
+              <select id="archive" name="archive" class="form-select form-select-sm" required>
+                {% for name in archives %}
+                  <option value="{{ name }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <p class="small text-secondary">
+              自动执行：SHA-256 幂等校验 → 过滤非动画/NSFW/R18 → 题材映射 → 双基准广度与冰山发布。
+            </p>
+            <button type="submit" class="btn btn-abyss btn-sm w-100">校验并发布本地快照</button>
+          </form>
+        {% else %}
+          <div class="text-secondary small">
+            当前 <code>instance/incoming/</code> 下无本地 <code>dump-*.zip</code> 文件，可直接点击右侧「在线检查与热更新」。
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header">
+        <h2 class="h4 m-0 text-light">Bangumi 官方归档实时更新</h2>
+      </div>
+      <div class="abyss-card-body d-flex flex-column">
+        <p class="small text-secondary mb-3">
+          实时查询 Bangumi 官方周更元数据（<code>aux/latest.json</code>），支持 SHA-256 自动校验与不停机原子热更新。
+        </p>
+        {% if latest_meta %}
+          <div class="p-2 rounded border mb-3 small" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.6);">
+            <div class="text-light fw-semibold">{{ latest_meta.name }}</div>
+            <div class="text-secondary">大小：{{ latest_meta.size_mb }} MB · 状态：
+              {% if latest_meta.up_to_date %}
+                <span class="text-success fw-semibold">已是最新</span>
+              {% else %}
+                <span class="text-warning fw-semibold">有新版可更新</span>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+        <div class="mt-auto d-flex flex-column gap-2">
+          <form method="post" action="{{ url_for('admin.imports') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="check_latest">
+            <button type="submit" class="btn btn-outline-abyss btn-sm w-100">在线检查最新官方归档</button>
+          </form>
+          <form method="post" action="{{ url_for('admin.imports') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="sync_latest">
+            <button type="submit" class="btn btn-abyss btn-sm w-100">一键下载并热更新最新快照</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="abyss-card h-100">
+      <div class="abyss-card-header">
+        <h2 class="h4 m-0 text-light">封面缓存资源监控（LRU + TTL）</h2>
+      </div>
+      <div class="abyss-card-body d-flex flex-column">
+        <div class="row g-2 text-center mb-3">
+          <div class="col-6">
+            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.6);">
+              <div class="small text-secondary">已缓存封面</div>
+              <div class="fw-bold text-info">{{ cache_stats.image_count }} / {{ cache_stats.max_files }}</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.6);">
+              <div class="small text-secondary">磁盘占用</div>
+              <div class="fw-bold text-light">{{ cache_stats.size_mb }} / {{ cache_stats.max_mb }} MB</div>
+            </div>
+          </div>
+        </div>
+        <p class="small text-secondary mb-3">
+          按需懒加载 + 优先 15KB 轻量静态图 + 超过上限自动淘汰最久未用文件（LRU）；单图有效期 {{ cache_stats.ttl_days }} 天，过期后台静默刷新（当前已过期 {{ cache_stats.expired_count }} 个）。
+        </p>
+        <div class="mt-auto d-flex gap-2">
+          <form method="post" action="{{ url_for('admin.imports') }}" class="flex-grow-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="prune_expired_covers">
+            <button type="submit" class="btn btn-outline-abyss btn-sm w-100">清理过期</button>
+          </form>
+          <form method="post" action="{{ url_for('admin.imports') }}" class="flex-grow-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="clear_all_covers">
+            <button type="submit" class="btn btn-outline-danger btn-sm w-100">清空重载</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12">
+    <div class="abyss-card">
+      <div class="abyss-card-header">
+        <h2 class="h4 m-0 text-light">导入批次与诊断历史（最近 25 次）</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>归档文件</th>
+              <th>快照日</th>
+              <th>状态</th>
+              <th>扫描/入库/跳过</th>
+              <th>导入时间</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in history %}
+              <tr>
+                <td>{{ run.id }}</td>
+                <td>
+                  <div class="fw-semibold text-light small">{{ run.filename }}</div>
+                  <div class="text-secondary" style="font-size:0.7rem;">SHA256: {{ run.sha256[:16] }}…</div>
+                  {% if run.diagnostics %}
+                    <details class="mt-1">
+                      <summary class="text-warning" style="font-size:0.72rem; cursor:pointer;">诊断（{{ run.diagnostics | length }} 条）：{{ run.diagnostics[0] }}</summary>
+                      <ul class="small text-secondary mb-0 ps-3 mt-1" style="font-size:0.72rem;">
+                        {% for msg in run.diagnostics %}
+                          <li>{{ msg }}</li>
+                        {% endfor %}
+                      </ul>
+                    </details>
+                  {% endif %}
+                </td>
+                <td class="small">{{ run.snapshot_date }}</td>
+                <td>
+                  {% if run.status == 'published' %}
+                    <span class="badge bg-green-lt">已发布</span>
+                  {% else %}
+                    <span class="badge bg-red-lt">已回滚失败</span>
+                  {% endif %}
+                </td>
+                <td class="small">{{ run.rows_read | amount }} / <strong class="text-info">{{ run.anime_count | amount }}</strong> / {{ run.skipped | amount }}</td>
+                <td class="small text-secondary">{{ run.imported_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="text-center text-secondary py-4">尚无导入记录。</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

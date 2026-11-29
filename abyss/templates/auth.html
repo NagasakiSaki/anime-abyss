@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}
+  {% if mode == 'login' %}登录{% elif mode == 'register' %}注册账户{% else %}账户设置{% endif %} · Anime Abyss
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+  <div class="col-md-6 col-lg-5">
+    <div class="abyss-card">
+      <div class="abyss-card-header">
+        <h2 class="h3 m-0 text-light">
+          {% if mode == 'login' %}登录 Anime Abyss
+          {% elif mode == 'register' %}创建个人深潜账户
+          {% else %}账户安全设置{% endif %}
+        </h2>
+      </div>
+      <div class="abyss-card-body">
+        {% if mode == 'login' %}
+          <form method="post" action="{{ url_for('accounts.login_view') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ next }}">
+            <div class="mb-3">
+              <label class="form-label" for="username">用户名</label>
+              <input id="username" name="username" type="text" class="form-control" value="{{ username }}" required maxlength="32" autocomplete="username">
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="password">密码</label>
+              <input id="password" name="password" type="password" class="form-control" required maxlength="128" autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn btn-abyss w-100">立即登录</button>
+          </form>
+          <div class="text-center text-secondary small mt-3">
+            还没有账户？<a href="{{ url_for('accounts.register_view') }}">立即注册</a>
+          </div>
+        {% elif mode == 'register' %}
+          <form method="post" action="{{ url_for('accounts.register_view') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+              <label class="form-label" for="username">用户名（3–32 位字母、数字、汉字、下划线或连字符）</label>
+              <input id="username" name="username" type="text" class="form-control" value="{{ username }}" required maxlength="32" autocomplete="username">
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="password">密码（8–128 个字符）</label>
+              <input id="password" name="password" type="password" class="form-control" required minlength="8" maxlength="128" autocomplete="new-password">
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="confirmation">确认密码</label>
+              <input id="confirmation" name="confirmation" type="password" class="form-control" required minlength="8" maxlength="128" autocomplete="new-password">
+            </div>
+            <button type="submit" class="btn btn-abyss w-100">注册并进入个人空间</button>
+          </form>
+          <div class="text-center text-secondary small mt-3">
+            已有账户？<a href="{{ url_for('accounts.login_view') }}">返回登录</a>
+          </div>
+        {% else %}
+          <p class="text-secondary small mb-3">当前登录用户：<strong class="text-light">{{ username }}</strong></p>
+          <form method="post" action="{{ url_for('accounts.account') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+              <label class="form-label" for="current_password">当前密码</label>
+              <input id="current_password" name="current_password" type="password" class="form-control" required maxlength="128">
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="password">新密码（8–128 字符）</label>
+              <input id="password" name="password" type="password" class="form-control" required minlength="8" maxlength="128">
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="confirmation">确认新密码</label>
+              <input id="confirmation" name="confirmation" type="password" class="form-control" required minlength="8" maxlength="128">
+            </div>
+            <button type="submit" class="btn btn-abyss w-100">更新密码</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

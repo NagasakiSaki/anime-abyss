@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}个人偏好画像与推荐 · Anime Abyss{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h2 text-light mb-1">{{ current_user.username }} 的二次元偏好画像报告</h1>
+    <div class="text-secondary small">基于个人「看过」观影样本与规则引擎生成，所有分母与计算口径公开透明（零黑盒大模型）。</div>
+  </div>
+  <a href="{{ url_for('library.my_library') }}" class="btn btn-sm btn-outline-abyss">管理个人观影记录</a>
+</div>
+
+{% if report.empty %}
+  <div class="abyss-card p-5 text-center mb-4">
+    <h2 class="h3 text-light mb-2">暂无「看过」作品，暂无法绘制个人审美雷达图</h2>
+    <p class="text-secondary mb-3">你当前列表共有 {{ report.total_entries }} 条记录，请先将至少 1 部作品标记为「看过」，即可立即解锁个人婆罗门指数与二次元成分鉴定。</p>
+    <div class="d-flex justify-content-center gap-2">
+      <a href="{{ url_for('library.my_library') }}" class="btn btn-abyss">前往个人空间标记</a>
+      <a href="{{ url_for('catalog.discover') }}" class="btn btn-outline-abyss">去发现页挑选作品</a>
+    </div>
+  </div>
+{% else %}
+  <section class="abyss-hero">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-8">
+        <span class="tier-badge tier-4 mb-2">二次元成分鉴定 · {{ report.persona.badge }}</span>
+        <h2 class="display-6 fw-bold text-light mb-2">{{ report.persona.title }}</h2>
+        <p class="text-light mb-0" style="line-height: 1.75; opacity: 0.92;">{{ report.persona.summary }}</p>
+      </div>
+      <div class="col-lg-4 text-lg-end">
+        <div class="small text-secondary">个人加权动画婆罗门指数</div>
+        <div class="display-4 fw-bold text-info">{{ report.personal_brahmin | decimal(1) }}</div>
+        <div class="small text-secondary">基于 {{ report.brahmin_sample_n }} 部可计算已看作品（娱乐趣味指标）</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="abyss-kpi">
+        <div class="abyss-kpi-label">已看作品 / 总记录</div>
+        <div class="abyss-kpi-value">{{ report.done_count }} <span class="fs-5 text-secondary">/ {{ report.total_entries }}</span></div>
+        <div class="abyss-kpi-sub">其中已打个人分 {{ report.rated_done_count }} 部</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="abyss-kpi">
+        <div class="abyss-kpi-label">个人平均评分</div>
+        <div class="abyss-kpi-value text-warning">{{ report.avg_user_score | decimal(2) if report.avg_user_score is not none else '暂无评分' }}</div>
+        <div class="abyss-kpi-sub">
+          {% if report.mean_delta is not none %}
+            较 Bangumi 社区 {{ '+' if report.mean_delta > 0 else '' }}{{ report.mean_delta }} 分
+          {% else %}
+            为已看作品打分即可对比社区口碑
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="abyss-kpi">
+        <div class="abyss-kpi-label">社区契合度 (Affinity)</div>
+        <div class="abyss-kpi-value text-info">{{ report.affinity_r if report.affinity_r is not none else '—' }}</div>
+        <div class="abyss-kpi-sub">{{ report.affinity_label }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="abyss-kpi">
+        <div class="abyss-kpi-label">小众探索比例</div>
+        <div class="abyss-kpi-value text-purple">{{ report.niche_pct }}%</div>
+        <div class="abyss-kpi-sub">深度/深渊占比 {{ report.abyss_pct }}% · 重心 {{ report.top_decade }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="abyss-card h-100">
+        <div class="abyss-card-header">
+          <h2 class="h4 m-0 text-light">个人审美五维雷达图</h2>
+          <span class="small text-secondary">0–100 可解释量纲</span>
+        </div>
+        <div class="abyss-card-body">
+          <div id="profile-radar-chart" class="abyss-chart"></div>
+          <div class="mt-2 small">
+            {% for d in report.radar_dims %}
+              <div class="d-flex justify-content-between py-1 border-top" style="border-color: var(--abyss-border) !important;">
+                <span class="text-light">{{ d.name }} <span class="text-secondary">({{ d.denominator }})</span></span>
+                <strong class="text-info">{{ d.value if d.value is not none else '暂无样本' }}</strong>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="abyss-card mb-4">
+        <div class="abyss-card-header">
+          <h2 class="h4 m-0 text-light">高频偏好题材（按作品去重）</h2>
+        </div>
+        <div class="abyss-card-body">
+          <div id="profile-genre-chart" class="abyss-chart-sm"></div>
+        </div>
+      </div>
+
+      <div class="abyss-card mb-4">
+        <div class="abyss-card-header">
+          <h2 class="h4 m-0 text-light">已看作品年代分布</h2>
+        </div>
+        <div class="abyss-card-body">
+          <div id="profile-decade-chart" class="abyss-chart-sm"></div>
+        </div>
+      </div>
+
+      <div class="abyss-card">
+        <div class="abyss-card-header">
+          <h2 class="h4 m-0 text-light">全部观影状态分布</h2>
+          <span class="small text-secondary">覆盖个人列表全部 {{ report.total_entries }} 条记录</span>
+        </div>
+        <div class="abyss-card-body">
+          <div id="profile-status-chart" class="abyss-chart-sm"></div>
+        </div>
+      </div>
+
+      {% if report.top_directors or report.top_studios %}
+      <div class="abyss-card mt-4">
+        <div class="abyss-card-header">
+          <h2 class="h4 m-0 text-light">你偏爱的主创监督与动画制作</h2>
+        </div>
+        <div class="abyss-card-body">
+          {% if report.top_directors %}
+            <div class="small text-secondary mb-1">常看监督</div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              {% for d in report.top_directors %}
+                <span class="genre-chip">{{ d.name }} · {{ d.count }}部</span>
+              {% endfor %}
+            </div>
+          {% endif %}
+          {% if report.top_studios %}
+            <div class="small text-secondary mb-1">常看动画公司</div>
+            <div class="d-flex flex-wrap gap-2">
+              {% for s in report.top_studios %}
+                <span class="genre-chip">{{ s.name }} · {{ s.count }}部</span>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if report.deepest_picks %}
+    <div class="abyss-card mb-4">
+      <div class="abyss-card-header">
+        <h2 class="h4 m-0 text-light">你的个人婆罗门代表作 Top 5</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr><th>作品</th><th>冰山层</th><th class="text-end">个人评分</th><th class="text-end">社区评分</th><th class="text-end">作品婆罗门指数</th></tr>
+          </thead>
+          <tbody>
+            {% for p in report.deepest_picks %}
+              <tr>
+                <td><a href="{{ url_for('catalog.detail', anime_id=p.anime.id) }}" class="text-light fw-semibold">{{ p.anime.title }}</a></td>
+                <td><span class="tier-badge tier-{{ p.anime.tier if p.anime.tier is not none else 'none' }}">{{ p.tier_label }}</span></td>
+                <td class="text-end text-info">{{ p.entry.score if p.entry.score is not none else '未评' }}</td>
+                <td class="text-end text-warning">{{ p.anime.score | decimal(1) }}</td>
+                <td class="text-end text-purple fw-semibold">{{ p.brahmin | decimal(2) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+  {% set report_chart_data = {
+    "empty": report.empty,
+    "radar_dims": report.radar_dims,
+    "genre_chart": report.genre_chart,
+    "decade_chart": report.decade_chart,
+    "status_chart": report.status_chart
+  } %}
+  <script id="abyss-page-data" type="application/json">{{ {"page": "report", "report": report_chart_data} | tojson }}</script>
+{% endif %}
+
+<div class="abyss-card">
+  <div class="abyss-card-header">
+    <div>
+      <h2 class="h4 m-0 text-light">个性化动画推荐（透明规则模型）</h2>
+      <div class="small text-secondary">{{ recommendations.reason }}</div>
+    </div>
+    <span class="badge bg-azure-lt">{{ '冷启动模式' if recommendations.mode == 'cold_start' else '题材匹配模式' }}</span>
+  </div>
+  <div class="abyss-card-body">
+    <div class="row g-3">
+      {% for rec in recommendations["items"] %}
+        {% set a = rec.anime %}
+        <div class="col-sm-6 col-lg-4 col-xl-3">
+          <a class="anime-card" href="{{ url_for('catalog.detail', anime_id=a.id) }}">
+            <div class="anime-cover-box">
+              <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="{{ a.title }}" class="anime-cover-bg" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+              <div class="anime-cover-overlay">
+                <span class="tier-badge tier-{{ a.tier if a.tier is not none else 'none' }}">{{ rec.tier_label }}</span>
+                <span class="anime-cover-score">{{ a.score | decimal(1) }}</span>
+              </div>
+            </div>
+            <div class="anime-card-body">
+              <div class="anime-title">{{ a.title }}</div>
+              <div class="anime-meta">匹配度 {{ rec.rec_score }} · {{ platforms.get(a.platform, 'TV') }}{% if a.year %} · {{ a.year }}{% endif %}</div>
+              <div class="mt-2">
+                {% for g in rec.matched_genres[:2] %}
+                  <span class="genre-chip">{{ g }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          </a>
+        </div>
+      {% else %}
+        <div class="col-12 text-center text-secondary py-3">当前暂无可推荐的新作品。</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
