@@ -73,7 +73,7 @@ def home_dashboard():
         select(Anime)
         .where(Anime.active.is_(True), Anime.reach.is_not(None))
         .order_by(Anime.reach.desc(), Anime.id.asc())
-        .limit(6)
+        .limit(12)
     ).all()
 
     gem_ids = (

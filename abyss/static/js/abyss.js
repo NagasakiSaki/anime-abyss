@@ -2,13 +2,17 @@
 (function () {
   "use strict";
 
-  const TIER_COLORS = ["#22d3ee", "#60a5fa", "#f472b6", "#fbbf24", "#e879f9"];
+  const TIER_COLORS = ["#69b9c8", "#4994a8", "#ed8f9a", "#e7ae47", "#b46e54"];
   const CHART_INSTANCES = [];
 
   function initChart(elId) {
     const el = document.getElementById(elId);
     if (!el || typeof echarts === "undefined") return null;
-    const inst = echarts.init(el);
+    const inst = echarts.init(el, {
+      textStyle: { color: "#67412d" },
+      animation: !document.body.classList.contains("motion-paused"),
+      color: TIER_COLORS
+    });
     CHART_INSTANCES.push(inst);
     return inst;
   }
@@ -19,20 +23,26 @@
     });
   });
 
+  document.addEventListener("abyss-motion", () => {
+    const animation = !document.body.classList.contains("motion-paused");
+    CHART_INSTANCES.forEach(chart => chart.setOption({ animation }));
+  });
+
   function baseAxis() {
     return {
-      axisLine: { lineStyle: { color: "rgba(143, 166, 201, 0.35)" } },
-      axisLabel: { color: "#9db4d6", fontSize: 11 },
-      splitLine: { lineStyle: { color: "rgba(56, 189, 248, 0.1)" } },
+      axisLine: { lineStyle: { color: "rgba(175, 115, 81, 0.35)" } },
+      axisLabel: { color: "#79574a", fontSize: 11, hideOverlap: true },
+      splitLine: { lineStyle: { color: "rgba(158, 102, 70, 0.1)" } },
     };
   }
 
   function baseTooltip(trigger) {
     return {
       trigger: trigger || "axis",
-      backgroundColor: "rgba(6, 14, 30, 0.94)",
-      borderColor: "rgba(56, 189, 248, 0.4)",
-      textStyle: { color: "#e6f0ff", fontSize: 12 },
+      confine: true,
+      backgroundColor: "rgba(255, 252, 246, 0.97)",
+      borderColor: "rgba(158, 102, 70, 0.4)",
+      textStyle: { color: "#51392d", fontSize: 12 },
     };
   }
 
@@ -41,13 +51,13 @@
     if (!chart || !decadeTrend || !decadeTrend.labels.length) return;
     chart.setOption({
       tooltip: baseTooltip("axis"),
-      legend: { data: ["作品数量", "平均评分"], textStyle: { color: "#b7c8e3" }, top: 0 },
-      grid: { left: 48, right: 48, top: 38, bottom: 52 },
-      dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 6, borderColor: "rgba(56,189,248,0.2)", textStyle: { color: "#8fa6c9" } }],
+      legend: { type: "scroll", itemWidth: 18, data: ["作品数量", "平均评分"], textStyle: { color: "#684636" }, top: 0 },
+      grid: { left: 48, right: 48, top: 60, bottom: 52 },
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 6, borderColor: "rgba(158, 102, 70,0.2)", textStyle: { color: "#815b48" } }],
       xAxis: { type: "category", data: decadeTrend.labels, ...baseAxis() },
       yAxis: [
-        { type: "value", name: "作品数", nameTextStyle: { color: "#8fa6c9" }, ...baseAxis() },
-        { type: "value", name: "均分", min: 0, max: 10, nameTextStyle: { color: "#8fa6c9" }, ...baseAxis(), splitLine: { show: false } },
+        { type: "value", name: "作品数", nameTextStyle: { color: "#815b48" }, ...baseAxis() },
+        { type: "value", name: "均分", min: 0, max: 10, nameTextStyle: { color: "#815b48" }, ...baseAxis(), splitLine: { show: false } },
       ],
       series: [
         {
@@ -58,8 +68,8 @@
           itemStyle: {
             borderRadius: [6, 6, 0, 0],
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: "#38bdf8" },
-              { offset: 1, color: "rgba(99, 102, 241, 0.45)" },
+              { offset: 0, color: "#5eafbe" },
+              { offset: 1, color: "rgba(134, 202, 213, 0.45)" },
             ]),
           },
         },
@@ -70,8 +80,8 @@
           smooth: true,
           data: decadeTrend.avg_scores,
           symbolSize: 7,
-          lineStyle: { color: "#c084fc", width: 2.5 },
-          itemStyle: { color: "#e879f9" },
+          lineStyle: { color: "#d46073", width: 2.5 },
+          itemStyle: { color: "#b46e54" },
         },
       ],
     });
@@ -101,7 +111,7 @@
           barMaxWidth: 18,
           itemStyle: {
             borderRadius: [0, 6, 6, 0],
-            color: (p) => ["#22d3ee", "#38bdf8", "#60a5fa", "#818cf8", "#a855f7", "#e879f9", "#f472b6", "#fb7185", "#fb923c", "#fbbf24", "#34d399", "#2dd4bf"][p.dataIndex % 12],
+            color: (p) => ["#69b9c8", "#5eafbe", "#4994a8", "#f6cbb6", "#d46c7c", "#b46e54", "#ed8f9a", "#d46073", "#f3af74", "#e7ae47", "#d69546", "#905a4a"][p.dataIndex % 12],
           },
         },
       ],
@@ -130,8 +140,8 @@
           itemStyle: {
             borderRadius: [6, 6, 0, 0],
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: "#22d3ee" },
-              { offset: 1, color: "#4f46e5" },
+              { offset: 0, color: "#69b9c8" },
+              { offset: 1, color: "#d2eef2" },
             ]),
           },
         },
@@ -156,17 +166,17 @@
             `冰山层：${escapeHtml(d.tier_label)} (广度 ${d.reach})<br/>` +
             `Bangumi 评分：${d.score}<br/>` +
             `收藏总数：${d.collections.toLocaleString()} · 评分人数：${d.ratings.toLocaleString()}<br/>` +
-            `<span style="color:#7dd3fc">点击查看作品详情</span>`;
+            `<span style="color:#ae4157">点击查看作品详情</span>`;
         },
       },
-      legend: { data: tierLabels, textStyle: { color: "#b7c8e3" }, top: 0 },
-      grid: { left: 56, right: 24, top: 42, bottom: 44 },
+      legend: { type: "scroll", itemWidth: 18, data: tierLabels, textStyle: { color: "#684636" }, top: 0 },
+      grid: { left: 56, right: 24, top: 62, bottom: 44 },
       xAxis: {
         type: "log",
         name: "收藏总数 (对数)",
         nameLocation: "middle",
         nameGap: 26,
-        nameTextStyle: { color: "#8fa6c9" },
+        nameTextStyle: { color: "#815b48" },
         min: 1,
         ...baseAxis(),
       },
@@ -175,7 +185,7 @@
         name: "Bangumi 评分",
         min: 2,
         max: 10,
-        nameTextStyle: { color: "#8fa6c9" },
+        nameTextStyle: { color: "#815b48" },
         ...baseAxis(),
       },
       series: grouped.map((g) => ({
@@ -202,7 +212,7 @@
     const ids = [...topBar.ids].reverse();
     chart.setOption({
       tooltip: baseTooltip("axis"),
-      legend: { data: ["收藏总数", "评分人数"], textStyle: { color: "#b7c8e3" }, top: 0 },
+      legend: { type: "scroll", itemWidth: 18, data: ["收藏总数", "评分人数"], textStyle: { color: "#684636" }, top: 0 },
       grid: { left: 135, right: 24, top: 34, bottom: 26 },
       xAxis: { type: "value", ...baseAxis() },
       yAxis: {
@@ -210,15 +220,15 @@
         data: labels,
         ...baseAxis(),
         axisLabel: {
-          color: "#cbd5e1",
+          color: "#704a36",
           fontSize: 11,
           formatter: (v) => (v.length > 10 ? v.slice(0, 10) + "…" : v),
         },
         splitLine: { show: false },
       },
       series: [
-        { name: "收藏总数", type: "bar", data: collections, itemStyle: { color: "#38bdf8", borderRadius: [0, 4, 4, 0] } },
-        { name: "评分人数", type: "bar", data: ratings, itemStyle: { color: "#8b5cf6", borderRadius: [0, 4, 4, 0] } },
+        { name: "收藏总数", type: "bar", data: collections, itemStyle: { color: "#5eafbe", borderRadius: [0, 4, 4, 0] } },
+        { name: "评分人数", type: "bar", data: ratings, itemStyle: { color: "#e88895", borderRadius: [0, 4, 4, 0] } },
       ],
     });
     chart.on("click", (params) => {
@@ -244,7 +254,7 @@
           barMaxWidth: 32,
           itemStyle: {
             borderRadius: [6, 6, 0, 0],
-            color: (params) => (params.dataIndex >= 7 ? "#38bdf8" : params.dataIndex >= 4 ? "#6366f1" : "#8b5cf6"),
+            color: (params) => (params.dataIndex >= 7 ? "#5eafbe" : params.dataIndex >= 4 ? "#ecb65d" : "#e88895"),
           },
         },
       ],
@@ -257,11 +267,11 @@
     if (curveChart) {
       curveChart.setOption({
         tooltip: baseTooltip("axis"),
-        legend: { data: payload.names, textStyle: { color: "#cbd5e1" }, top: 0 },
-        grid: { left: 48, right: 20, top: 38, bottom: 30 },
+        legend: { type: "scroll", itemWidth: 18, data: payload.names, textStyle: { color: "#704a36" }, top: 0 },
+        grid: { left: 48, right: 20, top: 62, bottom: 30 },
         xAxis: { type: "category", data: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].map((s) => s + "分"), ...baseAxis() },
-        yAxis: { type: "value", name: "占比 %", nameTextStyle: { color: "#8fa6c9" }, ...baseAxis() },
-        color: ["#38bdf8", "#c084fc", "#34d399", "#fbbf24"],
+        yAxis: { type: "value", name: "占比 %", nameTextStyle: { color: "#815b48" }, ...baseAxis() },
+        color: ["#5eafbe", "#d46073", "#d69546", "#e7ae47"],
         series: payload.curves.map((c) => ({
           name: c.name,
           type: "line",
@@ -277,19 +287,19 @@
     if (barChart) {
       barChart.setOption({
         tooltip: baseTooltip("axis"),
-        legend: { data: ["受众广度", "婆罗门指数", "评分×10"], textStyle: { color: "#cbd5e1" }, top: 0 },
+        legend: { type: "scroll", itemWidth: 18, data: ["受众广度", "婆罗门指数", "评分×10"], textStyle: { color: "#704a36" }, top: 0 },
         grid: { left: 48, right: 20, top: 38, bottom: 38 },
         xAxis: {
           type: "category",
           data: payload.names,
           ...baseAxis(),
-          axisLabel: { color: "#cbd5e1", formatter: (v) => (v.length > 9 ? v.slice(0, 9) + "…" : v) },
+          axisLabel: { color: "#704a36", formatter: (v) => (v.length > 9 ? v.slice(0, 9) + "…" : v) },
         },
         yAxis: { type: "value", max: 100, ...baseAxis() },
         series: [
-          { name: "受众广度", type: "bar", data: payload.reaches, itemStyle: { color: "#38bdf8", borderRadius: [4, 4, 0, 0] } },
-          { name: "婆罗门指数", type: "bar", data: payload.brahmins, itemStyle: { color: "#a855f7", borderRadius: [4, 4, 0, 0] } },
-          { name: "评分×10", type: "bar", data: payload.scores.map((s) => Number((s * 10).toFixed(1))), itemStyle: { color: "#34d399", borderRadius: [4, 4, 0, 0] } },
+          { name: "受众广度", type: "bar", data: payload.reaches, itemStyle: { color: "#5eafbe", borderRadius: [4, 4, 0, 0] } },
+          { name: "婆罗门指数", type: "bar", data: payload.brahmins, itemStyle: { color: "#d46c7c", borderRadius: [4, 4, 0, 0] } },
+          { name: "评分×10", type: "bar", data: payload.scores.map((s) => Number((s * 10).toFixed(1))), itemStyle: { color: "#d69546", borderRadius: [4, 4, 0, 0] } },
         ],
       });
     }
@@ -308,10 +318,10 @@
             radar: {
               indicator: valid.map((d) => ({ name: d.name, max: 100 })),
               splitNumber: 4,
-              axisName: { color: "#cbd5e1", fontSize: 12 },
-              splitLine: { lineStyle: { color: "rgba(56, 189, 248, 0.22)" } },
-              splitArea: { areaStyle: { color: ["rgba(56, 189, 248, 0.03)", "rgba(139, 92, 246, 0.05)"] } },
-              axisLine: { lineStyle: { color: "rgba(56, 189, 248, 0.25)" } },
+              axisName: { color: "#704a36", fontSize: 12 },
+              splitLine: { lineStyle: { color: "rgba(158, 102, 70, 0.22)" } },
+              splitArea: { areaStyle: { color: ["rgba(158, 102, 70, 0.03)", "rgba(247, 187, 122, 0.05)"] } },
+              axisLine: { lineStyle: { color: "rgba(158, 102, 70, 0.25)" } },
             },
             series: [
               {
@@ -321,9 +331,9 @@
                   {
                     value: valid.map((d) => d.value),
                     name: "个人画像",
-                    lineStyle: { color: "#38bdf8", width: 2.5 },
-                    itemStyle: { color: "#c084fc" },
-                    areaStyle: { color: "rgba(56, 189, 248, 0.26)" },
+                    lineStyle: { color: "#5eafbe", width: 2.5 },
+                    itemStyle: { color: "#d46073" },
+                    areaStyle: { color: "rgba(243, 137, 148, 0.26)" },
                   },
                 ],
               },
@@ -342,7 +352,7 @@
         grid: { left: 72, right: 20, top: 14, bottom: 26 },
         xAxis: { type: "value", minInterval: 1, ...baseAxis() },
         yAxis: { type: "category", data: [...report.genre_chart.labels].reverse(), ...baseAxis(), splitLine: { show: false } },
-        series: [{ name: "已看部数", type: "bar", data: [...report.genre_chart.counts].reverse(), barMaxWidth: 18, itemStyle: { color: "#38bdf8", borderRadius: [0, 5, 5, 0] } }],
+        series: [{ name: "已看部数", type: "bar", data: [...report.genre_chart.counts].reverse(), barMaxWidth: 18, itemStyle: { color: "#5eafbe", borderRadius: [0, 5, 5, 0] } }],
       });
     }
 
@@ -353,7 +363,7 @@
         grid: { left: 42, right: 16, top: 16, bottom: 28 },
         xAxis: { type: "category", data: report.decade_chart.labels, ...baseAxis() },
         yAxis: { type: "value", minInterval: 1, ...baseAxis() },
-        series: [{ name: "已看部数", type: "bar", data: report.decade_chart.counts, barMaxWidth: 32, itemStyle: { color: "#8b5cf6", borderRadius: [5, 5, 0, 0] } }],
+        series: [{ name: "已看部数", type: "bar", data: report.decade_chart.counts, barMaxWidth: 32, itemStyle: { color: "#e88895", borderRadius: [5, 5, 0, 0] } }],
       });
     }
 
@@ -371,7 +381,7 @@
           barMaxWidth: 32,
           itemStyle: {
             borderRadius: [5, 5, 0, 0],
-            color: (p) => ["#38bdf8", "#22d3ee", "#34d399", "#fbbf24", "#f87171"][p.dataIndex % 5],
+            color: (p) => ["#5eafbe", "#69b9c8", "#d69546", "#e7ae47", "#af7351"][p.dataIndex % 5],
           },
         }],
       });
@@ -384,128 +394,6 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
-  }
-
-  function initLiquidParticles() {
-    const canvas = document.getElementById("abyss-particles");
-    const toggleBtn = document.getElementById("abyss-motion-toggle");
-    const toggleLabel = document.getElementById("abyss-motion-label");
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const palette = ["#22d3ee", "#38bdf8", "#f472b6", "#a855f7", "#fbbf24", "#34d399"];
-    const reduceQuery = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
-    let paused = Boolean(reduceQuery && reduceQuery.matches);
-    try { paused ||= localStorage.getItem("abyss_motion") === "paused"; } catch { /* private browsing */ }
-    let rafId = null;
-    let width = 0;
-    let height = 0;
-    let mouseX = 0;
-    let mouseY = 0;
-
-    function syncMotionUI() {
-      document.body.classList.toggle("motion-paused", paused);
-      if (toggleLabel) toggleLabel.textContent = paused ? "开启动效" : "暂停动效";
-    }
-
-    function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    const particles = Array.from({ length: 44 }, (_, i) => ({
-      x: Math.random() * window.innerWidth,
-      y: Math.random() * window.innerHeight,
-      r: 1.6 + Math.random() * 4.2,
-      vy: -(0.14 + Math.random() * 0.36),
-      vx: (Math.random() - 0.5) * 0.24,
-      color: palette[i % palette.length],
-      alpha: 0.22 + Math.random() * 0.42,
-      bubble: i % 3 === 0,
-      phase: Math.random() * Math.PI * 2,
-    }));
-
-    function drawFrame(advance) {
-      ctx.clearRect(0, 0, width, height);
-      for (const p of particles) {
-        if (advance) {
-          p.phase += 0.014;
-          p.x += p.vx + Math.sin(p.phase) * 0.16 + mouseX * 0.18;
-          p.y += p.vy + mouseY * 0.08;
-          if (p.y < -20) { p.y = height + 20; p.x = Math.random() * width; }
-          if (p.x < -20) p.x = width + 20;
-          if (p.x > width + 20) p.x = -20;
-        }
-        ctx.save();
-        if (p.bubble) {
-          // Translucent liquid bubble with specular highlight
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * 1.45, 0, Math.PI * 2);
-          ctx.strokeStyle = p.color;
-          ctx.globalAlpha = p.alpha * 0.72;
-          ctx.lineWidth = 1.1;
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(p.x - p.r * 0.4, p.y - p.r * 0.4, p.r * 0.35, 0, Math.PI * 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.globalAlpha = p.alpha * 0.85;
-          ctx.fill();
-        } else {
-          // Soft aurora bokeh particle
-          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.4);
-          grad.addColorStop(0, p.color);
-          grad.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = grad;
-          ctx.globalAlpha = p.alpha;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * 2.4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-    }
-
-    function loop() {
-      if (paused || document.hidden) {
-        rafId = null;
-        return;
-      }
-      drawFrame(true);
-      rafId = window.requestAnimationFrame(loop);
-    }
-
-    resize();
-    syncMotionUI();
-    drawFrame(false);
-    if (!paused) loop();
-
-    window.addEventListener("resize", () => {
-      resize();
-      if (paused) drawFrame(false);
-    });
-    window.addEventListener("mousemove", (e) => {
-      mouseX = (e.clientX / Math.max(1, width) - 0.5) * 0.8;
-      mouseY = (e.clientY / Math.max(1, height) - 0.5) * 0.6;
-    }, { passive: true });
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && !paused && !rafId) loop();
-    });
-
-    if (toggleBtn) {
-      toggleBtn.addEventListener("click", () => {
-        paused = !paused;
-        try { localStorage.setItem("abyss_motion", paused ? "paused" : "active"); } catch { /* memory only */ }
-        syncMotionUI();
-        if (!paused && !rafId) loop();
-        else drawFrame(false);
-      });
-    }
   }
 
   function initIceberg() {
@@ -676,6 +564,7 @@
     const setOpen = (open) => {
       sidebar.classList.toggle("open", open);
       toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "关闭菜单" : "打开菜单");
       if (open) sidebar.querySelector("a")?.focus();
     };
     toggle.addEventListener("click", () => setOpen(!sidebar.classList.contains("open")));
@@ -696,7 +585,6 @@
     if (typeof lucide !== "undefined" && lucide.createIcons) {
       lucide.createIcons();
     }
-    initLiquidParticles();
     initMobileNav();
     initIceberg();
     initWeightForms();

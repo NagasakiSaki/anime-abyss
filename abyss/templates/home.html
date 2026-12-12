@@ -2,36 +2,35 @@
 {% from "_shelf.html" import poster, progress, advance with context %}
 {% block title %}动画图鉴 · Anime Abyss{% endblock %}
 {% block content %}
-<section class="blue-hour">
-  <div class="horizon-copy">
-    <div class="horizon-kicker"><span></span> ANIME ABYSS</div>
-    <h1>今晚，看哪部？</h1>
-    {% if total_active %}
-      <p>从 {{ total_active | amount }} 部动画中，找到你的下一部。</p>
-      <div class="d-flex gap-2 flex-wrap">
-        <a href="{{ url_for('catalog.discover') }}" class="btn btn-abyss"><i data-lucide="compass"></i>探索片库</a>
-        <a href="{{ url_for('catalog.discover', pick=1, min_score=7, min_votes=100, unseen=1 if current_user.is_authenticated else none) }}" class="btn btn-outline-abyss" title="评分至少 7 分，至少 100 人评分，登录后排除已记录作品"><i data-lucide="shuffle"></i>随机佳作</a>
-      </div>
-    {% else %}
-      <p>导入 Bangumi 归档，开启你的动画图鉴。</p>
-      <a href="#setup" class="btn btn-abyss"><i data-lucide="database"></i>准备片库</a>
-    {% endif %}
+<section class="coast" aria-label="动画放映室">
+  <div class="sea-art" aria-hidden="true"></div>
+  <canvas id="sea-bubbles" aria-hidden="true"></canvas>
+  <div class="coast-inner">
+    <div class="coast-copy">
+      <div class="feature-label"><span></span> ANIME <b>ABYSS</b> <span></span></div>
+      <h1>今天看<em>什么</em><span>？</span></h1>
+      {% if total_active %}
+        <p>从 <strong>{{ total_active | amount }}</strong> 部动画里，找到你的下一部心动。</p>
+        <div class="hero-actions">
+          <a href="{{ url_for('catalog.discover') }}" class="btn btn-abyss"><i data-lucide="compass"></i>探索片库</a>
+          <a href="{{ url_for('catalog.discover', pick=1, min_score=7, min_votes=100, unseen=1 if current_user.is_authenticated else none) }}" class="btn btn-random" title="至少 100 人评分且均分不低于 7 分，登录后排除已记录作品"><i data-lucide="dices"></i>随机佳作</a>
+        </div>
+      {% else %}
+        <p>导入 Bangumi 归档，开启你的动画图鉴。</p>
+        <a href="#setup" class="btn btn-abyss"><i data-lucide="database"></i>准备片库</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="tideline" aria-hidden="true">
+    <svg viewBox="0 0 1440 78" preserveAspectRatio="none">
+      <path d="M0 25 Q130 57 250 36 T510 35 T800 34 T1060 32 T1330 30 T1580 31 V80H0Z" fill="#fdc0c5" opacity=".78"/>
+      <path d="M0 48 Q110 26 260 50 T530 48 T805 51 T1070 49 T1320 47 T1580 47 V80H0Z" fill="#feecaa"/>
+      <path d="M0 47 Q130 74 265 54 T535 54 T805 54 T1075 54 T1345 54 T1615 54 V80H0Z" fill="var(--cream)"/>
+    </svg>
   </div>
 </section>
 
 {% if total_active %}
-<section class="overview-strip" aria-label="片库概况">
-  {% for icon, label, value, endpoint in [
-    ('film','收录作品', total_active | amount, 'catalog.discover'),
-    ('layers','参与分层', stratified | amount, 'catalog.iceberg'),
-    ('star','全库平均分', avg_score | decimal(2), 'catalog.analytics'),
-    ('users','至少 20 人评分', qualified_count | amount, 'catalog.analytics')] %}
-    <a href="{{ url_for(endpoint) }}">
-      <i data-lucide="{{ icon }}"></i><span>{{ label }}<strong>{{ value }}</strong></span>
-    </a>
-  {% endfor %}
-</section>
-
 {% if watching %}
 <section class="shelf-section">
   <div class="shelf-heading"><h2>继续追番</h2><a href="{{ url_for('library.my_library', status='doing') }}">全部在看 →</a></div>
@@ -50,19 +49,44 @@
 </section>
 {% endif %}
 
-<section class="shelf-section">
+<section class="shelf-section screening" aria-labelledby="now-showing">
   <div class="shelf-heading">
-    <h2>人气榜单</h2>
-    <a href="{{ url_for('catalog.discover', sort='reach') }}">完整广度榜 →</a>
+    <h2 id="now-showing"><i data-lucide="clapperboard"></i>人气放映厅</h2>
+    <div class="reel-actions">
+      <button type="button" class="reel-toggle" hidden><i data-lucide="layout-grid"></i><span>平铺</span></button>
+      <a href="{{ url_for('catalog.discover', sort='reach') }}">完整榜单<i data-lucide="arrow-up-right"></i></a>
+      <div class="reel-arrows" hidden>
+        <button type="button" class="icon-btn" aria-label="上一部" data-step="-1"><i data-lucide="arrow-left"></i></button>
+        <button type="button" class="icon-btn" aria-label="下一部" data-step="1"><i data-lucide="arrow-right"></i></button>
+      </div>
+    </div>
   </div>
-  <div class="poster-grid">
-    {% for a in popular %}{{ poster(a, recorded) }}{% else %}<p>当前快照中暂时没有可分层作品。</p>{% endfor %}
+  <div class="reel-window">
+    <div class="poster-grid reel-posters">
+      {% for a in popular %}{{ poster(a, recorded) }}{% else %}<p>当前快照中暂时没有可分层作品。</p>{% endfor %}
+    </div>
   </div>
+  <div class="reel-index" hidden>
+    <span role="status" class="visually-hidden"></span>
+    <div class="reel-dots"></div>
+  </div>
+</section>
+
+<section class="overview-strip" aria-label="片库概况">
+  {% for icon, label, value, endpoint in [
+    ('film','收录作品', total_active | amount, 'catalog.discover'),
+    ('layers','参与分层', stratified | amount, 'catalog.iceberg'),
+    ('star','全库平均分', avg_score | decimal(2), 'catalog.analytics'),
+    ('users','至少 20 人评分', qualified_count | amount, 'catalog.analytics')] %}
+    <a href="{{ url_for(endpoint) }}">
+      <i data-lucide="{{ icon }}"></i><span>{{ label }}<strong>{{ value }}</strong></span>
+    </a>
+  {% endfor %}
 </section>
 
 <section class="shelf-section">
   <div class="shelf-heading">
-    <h2>受众光谱</h2>
+    <h2><i data-lucide="waves"></i>受众光谱</h2>
     <a href="{{ url_for('catalog.iceberg') }}">探索五层图谱 →</a>
   </div>
   <div class="spectrum">
@@ -108,7 +132,7 @@
 
 {% if hidden_gems %}
 <section class="shelf-section">
-  <div class="shelf-heading"><h2>小众高口碑</h2><a href="{{ url_for('catalog.discover', preset='niche_gems') }}">更多小众宝藏 →</a></div>
+  <div class="shelf-heading"><h2><i data-lucide="gem"></i>小众高口碑</h2><a href="{{ url_for('catalog.discover', preset='niche_gems') }}">更多小众宝藏 →</a></div>
   <div class="poster-grid">{% for a in hidden_gems %}{{ poster(a, recorded) }}{% endfor %}</div>
 </section>
 {% endif %}

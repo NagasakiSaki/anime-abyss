@@ -5,8 +5,8 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <div>
-    <h1 class="h2 text-light mb-1">{{ current_user.username }} 的二次元偏好画像报告</h1>
-    <div class="text-secondary small">基于个人「看过」观影样本与规则引擎生成，所有分母与计算口径公开透明（零黑盒大模型）。</div>
+    <h1 class="h2 text-light mb-1">{{ current_user.username }} 的偏好画像</h1>
+    <div class="text-secondary small">从你标记为「看过」的作品中，找出最常看的题材和年代。</div>
   </div>
   <a href="{{ url_for('library.my_library') }}" class="btn btn-sm btn-outline-abyss">管理个人观影记录</a>
 </div>

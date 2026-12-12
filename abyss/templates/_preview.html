@@ -1,0 +1,24 @@
+<dialog class="preview-sheet" aria-labelledby="preview-title">
+  <button class="icon-btn close-preview" type="button" aria-label="关闭速览" autofocus><i data-lucide="x"></i></button>
+  <div class="ticket">
+    <div class="ticket-art">
+      <img alt="" src="{{ url_for('static', filename='img/cover-placeholder.svg') }}" class="backdrop">
+      <img alt="" src="{{ url_for('static', filename='img/cover-placeholder.svg') }}" class="ticket-poster">
+    </div>
+    <div class="ticket-copy" aria-live="polite">
+      <div class="ticket-line">
+        <span><i data-lucide="ticket"></i> ANIME ABYSS</span>
+        <strong></strong>
+      </div>
+      <h2 id="preview-title"></h2>
+      <p class="ticket-meta"></p>
+      <p class="synopsis"></p>
+      <a href="#" class="btn btn-abyss">查看作品详情<i data-lucide="arrow-up-right"></i></a>
+    </div>
+  </div>
+  <div class="ticket-controls">
+    <button class="icon-btn" type="button" aria-label="上一部" data-shift="-1"><i data-lucide="arrow-left"></i></button>
+    <span></span>
+    <button class="icon-btn" type="button" aria-label="下一部" data-shift="1"><i data-lucide="arrow-right"></i></button>
+  </div>
+</dialog>

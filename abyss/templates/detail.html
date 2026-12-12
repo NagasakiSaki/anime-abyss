@@ -3,11 +3,12 @@
 {% block title %}{{ anime.title }} · Anime Abyss{% endblock %}
 
 {% block content %}
-<div class="abyss-hero">
+<div class="abyss-hero detail-stage">
+  <img class="detail-backdrop" src="{{ url_for('catalog.cover_image', anime_id=anime.id, hd=1) }}" alt="" aria-hidden="true">
   <div class="row g-4 align-items-center">
     <div class="col-md-4 col-lg-3">
-      <div class="rounded overflow-hidden border position-relative" style="border-color: var(--abyss-border-strong) !important; height: 340px; background: #071326;">
-        <img src="{{ url_for('catalog.cover_image', anime_id=anime.id, hd=1) }}" alt="{{ anime.title }} 封面" class="w-100 h-100 object-fit-cover" style="object-position: center 20%;" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
+      <div class="rounded overflow-hidden border position-relative" style="border-color: var(--abyss-border-strong) !important; height: 340px; background: var(--sky);">
+        <img src="{{ url_for('catalog.cover_image', anime_id=anime.id, hd=1) }}" alt="{{ anime.title }} 封面" data-detail-cover="{{ anime.id }}" class="w-100 h-100 object-fit-cover" style="object-position: center 20%;" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
         <div class="position-absolute top-0 start-0 p-2">
           <span class="tier-badge cover-badge-scrim tier-{{ anime.tier if anime.tier is not none else 'none' }}">
             {{ tiers[anime.tier] if anime.tier is not none else '未分层' }}
@@ -146,21 +147,21 @@
 
           <div class="row g-2 text-center mb-3 small">
             <div class="col-4">
-              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.48);">
+              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
                 <div class="text-secondary" style="font-size:0.74rem;">资历加权均分</div>
                 <div class="fs-4 fw-bold text-warning">{{ rater_insight.weighted_mean | decimal(2) }}</div>
                 <div class="text-secondary" style="font-size:0.72rem;">抽样原始 {{ rater_insight.raw_mean | decimal(2) }}</div>
               </div>
             </div>
             <div class="col-4">
-              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.48);">
+              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
                 <div class="text-secondary" style="font-size:0.74rem;">老号均分（≥3年）</div>
                 <div class="fs-4 fw-bold text-info">{{ rater_insight.veteran_mean | decimal(2) if rater_insight.veteran_mean is not none else '—' }}</div>
                 <div class="text-secondary" style="font-size:0.72rem;">{{ rater_insight.veteran_count }} 位老用户</div>
               </div>
             </div>
             <div class="col-4">
-              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.48);">
+              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
                 <div class="text-secondary" style="font-size:0.74rem;">新号均分（&lt;1年）</div>
                 <div class="fs-4 fw-bold text-purple">{{ rater_insight.newbie_mean | decimal(2) if rater_insight.newbie_mean is not none else '—' }}</div>
                 <div class="text-secondary" style="font-size:0.72rem;">{{ rater_insight.newbie_count }} 位新用户</div>
@@ -217,7 +218,7 @@
         <div class="row g-2 text-center">
           {% for key, label in statuses.items() %}
             <div class="col">
-              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.5);">
+              <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
                 <div class="small text-secondary">{{ label }}</div>
                 <div class="fw-bold text-light">{{ favorites.get(key, 0) | amount }}</div>
               </div>
@@ -248,7 +249,7 @@
           <div class="row g-2 small mb-2">
             {% for row in primary_info %}
               <div class="col-md-6">
-                <div class="p-2 rounded border h-100" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.45);">
+                <div class="p-2 rounded border h-100" style="border-color: var(--abyss-border) !important; background: var(--cream);">
                   <div class="text-secondary" style="font-size:0.74rem;">{{ row["key"] }}</div>
                   <div class="text-light" style="word-break: break-word;">
                     {% for v in row["values"] %}
@@ -273,7 +274,7 @@
               <div class="row g-2 small mt-1">
                 {% for row in extra_info %}
                   <div class="col-md-6">
-                    <div class="p-2 rounded border h-100" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.42);">
+                    <div class="p-2 rounded border h-100" style="border-color: var(--abyss-border) !important; background: var(--cream);">
                       <div class="text-secondary" style="font-size:0.74rem;">{{ row["key"] }}</div>
                       <div class="text-light" style="word-break: break-word;">{{ row["values"] | join(' / ') }}</div>
                     </div>
@@ -371,19 +372,19 @@
         {% set hc = breakdown.hardcore_details %}
         <div class="row g-2 text-center mb-3 small">
           <div class="col-4">
-            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.45);">
+            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
               <div class="text-secondary" style="font-size:0.72rem;">行为含金量</div>
               <div class="fw-bold text-info">{{ hc.behavior_score | decimal(1) if hc.behavior_score is not none else '—' }}</div>
             </div>
           </div>
           <div class="col-4">
-            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.45);">
+            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
               <div class="text-secondary" style="font-size:0.72rem;">鉴赏标签浓度</div>
               <div class="fw-bold text-warning">{{ hc.craft_score | decimal(1) if hc.craft_score is not none else '—' }}</div>
             </div>
           </div>
           <div class="col-4">
-            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: rgba(6,14,30,0.45);">
+            <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
               <div class="text-secondary" style="font-size:0.72rem;">独立与作者性</div>
               <div class="fw-bold text-purple">{{ hc.independence_score | decimal(1) if hc.independence_score is not none else '—' }}</div>
             </div>

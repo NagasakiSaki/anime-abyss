@@ -6,14 +6,20 @@
 {%- endmacro %}
 
 {% macro poster(a, recorded) %}
-<article class="poster">
-  <a class="poster-art" href="{{ url_for('catalog.detail', anime_id=a.id) }}" tabindex="-1" aria-hidden="true">
-    <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="" loading="lazy" decoding="async">
-    {% if a.score is not none %}
-      <span class="poster-rating"><i data-lucide="star" aria-hidden="true"></i>{{ a.score | decimal(1) }}</span>
-    {% endif %}
-    {% if a.bgm_rank %}<span class="poster-rank">#{{ a.bgm_rank }}</span>{% endif %}
-  </a>
+<article class="poster" data-poster="{{ a.id }}">
+  <div class="poster-cover">
+    <a class="poster-art" draggable="false" href="{{ url_for('catalog.detail', anime_id=a.id) }}" tabindex="-1" aria-hidden="true">
+      <img draggable="false" src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="" loading="lazy" decoding="async">
+      {% if a.score is not none %}
+        <span class="poster-rating"><i data-lucide="star" aria-hidden="true"></i>{{ a.score | decimal(1) }}</span>
+      {% endif %}
+      {% if a.bgm_rank %}<span class="poster-rank">#{{ a.bgm_rank }}</span>{% endif %}
+    </a>
+    <button type="button" class="preview-trigger" aria-label="速览 {{ a.title }}" aria-haspopup="dialog"
+            data-synopsis="{{ (a.summary or '') | striptags | truncate(160, true) }}" hidden>
+      <i data-lucide="scan-eye" aria-hidden="true"></i><span>速览</span>
+    </button>
+  </div>
   <div class="poster-info">
     <a class="poster-title text-truncate" title="{{ a.title }}" href="{{ url_for('catalog.detail', anime_id=a.id) }}">{{ a.title }}</a>
     <div class="poster-meta text-truncate">
