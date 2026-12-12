@@ -1,0 +1,76 @@
+{% macro compare_button(a) -%}
+  <a href="{{ url_for('catalog.compare', ids=a.id) }}" class="btn btn-sm btn-outline-abyss"
+     data-compare-id="{{ a.id }}" data-title="{{ a.title }}" aria-pressed="false">
+    <i data-lucide="git-compare-arrows" aria-hidden="true"></i><span>对比</span>
+  </a>
+{%- endmacro %}
+
+{% macro poster(a, recorded) %}
+<article class="poster">
+  <a class="poster-art" href="{{ url_for('catalog.detail', anime_id=a.id) }}" tabindex="-1" aria-hidden="true">
+    <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="" loading="lazy" decoding="async">
+    {% if a.score is not none %}
+      <span class="poster-rating"><i data-lucide="star" aria-hidden="true"></i>{{ a.score | decimal(1) }}</span>
+    {% endif %}
+    {% if a.bgm_rank %}<span class="poster-rank">#{{ a.bgm_rank }}</span>{% endif %}
+  </a>
+  <div class="poster-info">
+    <a class="poster-title text-truncate" title="{{ a.title }}" href="{{ url_for('catalog.detail', anime_id=a.id) }}">{{ a.title }}</a>
+    <div class="poster-meta text-truncate">
+      {{ platforms.get(a.platform, '其他') }} · {{ a.year or '年代未知' }}{% if a.region %} · {{ a.region }}{% endif %}{% if a.source_type %} · {{ a.source_type }}{% endif %}
+    </div>
+    <div class="poster-genres text-truncate">
+      {% if a.tier is not none %}<a href="{{ url_for('catalog.iceberg', tier=a.tier) }}" class="depth-{{ a.tier }}">{{ tiers[a.tier] }}</a>{% endif %}
+      {% for genre in a.genre_labels[:2] %}<a href="{{ url_for('catalog.discover', genre=genre) }}">{{ genre }}</a>{% endfor %}
+    </div>
+    <div class="poster-actions">
+      {% if a.id in recorded %}
+        <a class="btn btn-sm btn-outline-abyss marked" href="{{ url_for('library.my_library', status=recorded[a.id]) }}"><i data-lucide="check"></i>{{ statuses[recorded[a.id]] }}</a>
+      {% elif current_user.is_authenticated %}
+        <form action="{{ url_for('library.wish', anime_id=a.id) }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="btn btn-sm btn-outline-abyss w-100" type="submit"><i data-lucide="plus"></i>想看</button>
+        </form>
+      {% else %}
+        <a class="btn btn-sm btn-outline-abyss" href="{{ url_for('accounts.login_view', next=url_for('catalog.detail', anime_id=a.id)) }}" title="登录后标记想看"><i data-lucide="plus"></i>想看</a>
+      {% endif %}
+      {{ compare_button(a) }}
+    </div>
+  </div>
+</article>
+{% endmacro %}
+
+{% macro progress_fields(entry) %}
+<div class="row g-2 mb-2">
+  <label class="col-6"><span class="form-label">已看集数</span>
+    <input type="number" min="0" max="99999" name="watched" value="{{ entry.episodes_watched if entry else 0 }}" class="form-control form-control-sm">
+  </label>
+  <label class="col-6"><span class="form-label">总集数</span>
+    <input type="number" min="1" max="99999" name="total" value="{{ entry.episode_total or '' if entry else '' }}" placeholder="未知可留空" class="form-control form-control-sm">
+  </label>
+  <span class="small text-secondary">在看作品达到总集数时会自动标为看过。</span>
+</div>
+{% endmacro %}
+
+{% macro progress(entry) %}
+<div class="episode-readout">
+  已看 {{ entry.episodes_watched }}{% if entry.episode_total %} / {{ entry.episode_total }}{% endif %} 集
+  {% if entry.episode_total %}
+    <progress value="{{ entry.episodes_watched }}" max="{{ entry.episode_total }}" aria-label="追番进度"></progress>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro advance(entry) %}
+{% if entry.status in ('wish', 'doing') and entry.episodes_watched < (entry.episode_total or 99999) %}
+<form method="post" action="{{ url_for('library.advance', anime_id=entry.anime_id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ request.full_path }}">
+  <input type="hidden" name="previous" value="{{ entry.episodes_watched }}">
+  <button type="submit" class="btn btn-sm btn-outline-abyss text-nowrap" aria-label="{{ entry.anime.title }} 记录下一集">
+    <i data-lucide="plus"></i>1 集
+  </button>
+</form>
+{% endif %}
+{% endmacro %}

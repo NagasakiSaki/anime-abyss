@@ -6,8 +6,10 @@
   <title>{% block title %}Anime Abyss · 动画深渊{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabler.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/abyss.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/studio.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='img/mark.svg') }}">
 </head>
-<body>
+<body data-viewer="{{ current_user.id if current_user.is_authenticated else 'guest' }}">
   <div class="liquid-ambient" aria-hidden="true">
     <div class="liquid-orb liquid-orb-1"></div>
     <div class="liquid-orb liquid-orb-2"></div>
@@ -18,50 +20,50 @@
   <div class="abyss-shell">
     <aside class="abyss-sidebar" id="abyss-sidebar" aria-label="主导航">
       <a class="abyss-brand" href="{{ url_for('catalog.home') }}">
-        <span class="abyss-brand-mark">AA</span>
+        <img src="{{ url_for('static', filename='img/mark.svg') }}" width="40" height="40" alt="">
         <div>
           <div class="abyss-brand-title">Anime Abyss</div>
-          <div class="abyss-brand-sub">Bangumi 受众广度与观众偏好分析</div>
+          <div class="abyss-brand-sub">动画深渊</div>
         </div>
       </a>
 
-      <div class="abyss-nav-group">受众广度与可视化</div>
+      <div class="abyss-nav-group">探索</div>
       <a class="abyss-nav-link {% if request.endpoint == 'catalog.home' %}active{% endif %}" href="{{ url_for('catalog.home') }}">
         <i data-lucide="layout-dashboard" aria-hidden="true"></i>
-        <span>总览 Dashboard</span>
+        <span>首页</span>
+      </a>
+      <a class="abyss-nav-link {% if request.endpoint == 'catalog.discover' %}active{% endif %}" href="{{ url_for('catalog.discover') }}">
+        <i data-lucide="compass" aria-hidden="true"></i>
+        <span>发现动画</span>
       </a>
       <a class="abyss-nav-link {% if request.endpoint == 'catalog.analytics' %}active{% endif %}" href="{{ url_for('catalog.analytics') }}">
         <i data-lucide="bar-chart-3" aria-hidden="true"></i>
-        <span>受众广度与图表</span>
+        <span>受众分析</span>
       </a>
       <a class="abyss-nav-link {% if request.endpoint == 'catalog.iceberg' %}active{% endif %}" href="{{ url_for('catalog.iceberg') }}">
         <i data-lucide="layers" aria-hidden="true"></i>
         <span>受众分层图谱</span>
       </a>
-      <a class="abyss-nav-link {% if request.endpoint == 'catalog.discover' %}active{% endif %}" href="{{ url_for('catalog.discover') }}">
-        <i data-lucide="compass" aria-hidden="true"></i>
-        <span>动画发现与检索</span>
-      </a>
       <a class="abyss-nav-link {% if request.endpoint == 'catalog.compare' %}active{% endif %}" href="{{ url_for('catalog.compare') }}">
         <i data-lucide="git-compare-arrows" aria-hidden="true"></i>
-        <span>多作品多维对比</span>
+        <span>作品对比</span>
       </a>
 
-      <div class="abyss-nav-group">观众偏好画像</div>
+      <div class="abyss-nav-group">我的空间</div>
       <a class="abyss-nav-link {% if request.endpoint == 'library.my_library' %}active{% endif %}" href="{{ url_for('library.my_library') }}">
         <i data-lucide="bookmark-check" aria-hidden="true"></i>
-        <span>个人观影记录</span>
+        <span>我的片单</span>
       </a>
       <a class="abyss-nav-link {% if request.endpoint == 'library.profile_report' %}active{% endif %}" href="{{ url_for('library.profile_report') }}">
         <i data-lucide="sparkles" aria-hidden="true"></i>
-        <span>偏好画像与推荐</span>
+        <span>偏好与推荐</span>
       </a>
 
       {% if current_user.is_authenticated and current_user.is_admin %}
       <div class="abyss-nav-group">数据运维</div>
       <a class="abyss-nav-link {% if request.endpoint == 'admin.imports' %}active{% endif %}" href="{{ url_for('admin.imports') }}">
         <i data-lucide="database-zap" aria-hidden="true"></i>
-        <span>管理员归档与缓存</span>
+        <span>归档与缓存</span>
       </a>
       {% endif %}
 
@@ -78,14 +80,15 @@
     <div class="abyss-main">
       <header class="abyss-topbar">
         <div class="d-flex align-items-center gap-2 flex-grow-1">
-          <button type="button" class="btn btn-sm btn-outline-abyss abyss-mobile-toggle" id="abyss-nav-toggle" aria-label="打开菜单">
-            <i data-lucide="menu" class="lucide-sm" aria-hidden="true"></i><span>菜单</span>
+          <button type="button" class="btn btn-sm btn-outline-abyss abyss-mobile-toggle" id="abyss-nav-toggle" aria-expanded="false" aria-controls="abyss-sidebar" aria-label="打开菜单">
+            <i data-lucide="menu" class="lucide-sm" aria-hidden="true"></i>
           </button>
-          <form action="{{ url_for('catalog.discover') }}" method="get" class="d-flex align-items-center gap-2 flex-grow-1" style="max-width:440px;">
-            <input type="search" name="q" value="{{ request.args.get('q', '') }}" class="form-control form-control-sm" placeholder="搜索动画或动画电影，如 星际牛仔 / 芙莉莲...">
-            <button type="submit" class="btn btn-sm btn-abyss text-nowrap">
-              <i data-lucide="search" class="lucide-sm" aria-hidden="true"></i><span>搜索</span>
-            </button>
+          <form action="{{ url_for('catalog.discover') }}" method="get" class="global-search" role="search" data-anime-picker="global">
+            <button type="submit" aria-label="搜索"><i data-lucide="search" aria-hidden="true"></i></button>
+            <input type="search" name="q" value="{{ request.args.get('q', '') }}" autocomplete="off"
+                   aria-label="搜索动画" aria-keyshortcuts="/" placeholder="搜索动画、电影或原名">
+            <kbd>/</kbd>
+            <div class="picker-results d-none"></div>
           </form>
         </div>
 
@@ -94,7 +97,7 @@
             <i data-lucide="sparkles" class="lucide-sm" aria-hidden="true"></i><span id="abyss-motion-label">暂停动效</span>
           </button>
           {% if current_user.is_authenticated %}
-            <a href="{{ url_for('accounts.account') }}" class="btn btn-sm btn-outline-abyss">
+            <a href="{{ url_for('accounts.account') }}" class="btn btn-sm btn-outline-abyss account-link" aria-label="我的账户">
               <i data-lucide="user-round" class="lucide-sm" aria-hidden="true"></i>
               <span>{{ current_user.username }}{% if current_user.is_admin %} (管理员){% endif %}</span>
             </a>
@@ -139,9 +142,20 @@
     </div>
   </div>
 
+  <aside class="compare-tray" id="compare-tray" aria-label="对比清单" hidden>
+    <span id="compare-count" aria-live="polite"></span>
+    <div id="compare-items"></div>
+    <button class="btn btn-sm btn-outline-abyss" id="compare-clear" type="button">清空</button>
+    <a class="btn btn-sm btn-abyss" id="compare-go" href="{{ url_for('catalog.compare') }}">开始对比</a>
+  </aside>
+  <div class="studio-toast" role="status" id="studio-toast" hidden></div>
+
   <script src="{{ url_for('static', filename='vendor/tabler.min.js') }}"></script>
+  {% if request.endpoint in ('catalog.analytics','catalog.compare','catalog.detail','library.profile_report') or (request.endpoint == 'catalog.home' and total_active) %}
   <script src="{{ url_for('static', filename='vendor/echarts.min.js') }}"></script>
+  {% endif %}
   <script src="{{ url_for('static', filename='vendor/lucide.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/abyss.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/studio.js') }}"></script>
 </body>
 </html>

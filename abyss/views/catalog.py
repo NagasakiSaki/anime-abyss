@@ -7,6 +7,7 @@ from ..domain import DEFAULT_WEIGHTS, PLATFORMS, TIER_NAMES, TIERS, parse_weight
 from ..services.analytics import analytics_charts, home_dashboard, iceberg_view_data, reach_ranking
 from ..services.catalog import compare_animes, get_anime_detail, quick_search, search_anime
 from ..services.covers import get_cover_asset
+from ..services.library import continue_watching, entry_statuses
 from ..services.live_sync import LiveSyncError, refresh_subject_live
 from ..services.rater_insight import RaterInsightError, refresh_rater_insight
 
@@ -27,7 +28,12 @@ def _extract_weights_from_args():
 @bp.get("/")
 def home():
     data = home_dashboard()
-    return render_template("home.html", **data)
+    user_id = current_user.id if current_user.is_authenticated else None
+    return render_template(
+        "home.html", **data,
+        watching=continue_watching(user_id) if user_id else [],
+        recorded=entry_statuses(user_id, data["popular"] + data["hidden_gems"]),
+    )
 
 
 @bp.get("/discover")
@@ -43,12 +49,22 @@ def discover():
     sort = request.args.get("sort", "").strip()
     page = request.args.get("page", "1").strip()
 
-    result = search_anime(
-        q=q, platform=platform, decade=decade, genre=genre,
-        region=region, source_type=source_type, tier=tier, preset=preset, sort=sort, page=page,
+    user_id = current_user.id if current_user.is_authenticated else None
+    filters = dict(
+        q=q, platform=platform, decade=decade, genre=genre, region=region,
+        source_type=source_type, tier=tier, preset=preset, sort=sort, page=page,
+        min_score=request.args.get("min_score", ""), min_votes=request.args.get("min_votes", ""),
+        exclude_user=user_id if request.args.get("unseen") == "1" else None,
     )
+    if request.args.get("pick") == "1":
+        selected = search_anime(**filters, pick=True)
+        if selected:
+            return redirect(url_for("catalog.detail", anime_id=selected))
+        flash("没有符合条件的作品，试试放宽筛选。", "info")
+    result = search_anime(**filters)
     return render_template(
         "discover.html",
+        recorded=entry_statuses(user_id, result["items"]),
         q=q,
         platform=platform,
         decade=decade,

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_shelf.html" import poster with context %}
 {% block title %}个人偏好画像与推荐 · Anime Abyss{% endblock %}
 
 {% block content %}
@@ -194,28 +195,14 @@
     <span class="badge bg-azure-lt">{{ '冷启动模式' if recommendations.mode == 'cold_start' else '题材匹配模式' }}</span>
   </div>
   <div class="abyss-card-body">
-    <div class="row g-3">
+    <div class="poster-grid">
       {% for rec in recommendations["items"] %}
-        {% set a = rec.anime %}
-        <div class="col-sm-6 col-lg-4 col-xl-3">
-          <a class="anime-card" href="{{ url_for('catalog.detail', anime_id=a.id) }}">
-            <div class="anime-cover-box">
-              <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="{{ a.title }}" class="anime-cover-bg" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
-              <div class="anime-cover-overlay">
-                <span class="tier-badge tier-{{ a.tier if a.tier is not none else 'none' }}">{{ rec.tier_label }}</span>
-                <span class="anime-cover-score">{{ a.score | decimal(1) }}</span>
-              </div>
-            </div>
-            <div class="anime-card-body">
-              <div class="anime-title">{{ a.title }}</div>
-              <div class="anime-meta">匹配度 {{ rec.rec_score }} · {{ platforms.get(a.platform, 'TV') }}{% if a.year %} · {{ a.year }}{% endif %}</div>
-              <div class="mt-2">
-                {% for g in rec.matched_genres[:2] %}
-                  <span class="genre-chip">{{ g }}</span>
-                {% endfor %}
-              </div>
-            </div>
-          </a>
+        <div class="overflow-hidden">
+          {{ poster(rec.anime, {}) }}
+          <div class="small text-secondary mt-1 text-truncate">
+            {{ '口碑指数' if recommendations.mode == 'cold_start' else '匹配度' }} {{ rec.rec_score }}
+            {% for g in rec.matched_genres[:2] %} · {{ g }}{% endfor %}
+          </div>
         </div>
       {% else %}
         <div class="col-12 text-center text-secondary py-3">当前暂无可推荐的新作品。</div>

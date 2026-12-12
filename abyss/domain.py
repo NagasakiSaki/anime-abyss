@@ -763,3 +763,29 @@ def analyze_bgm_rater_sample(comments, now_ts):
         "verdict_tone": verdict_tone,
         "brahmin_delta": brahmin_delta,
     }
+
+
+@dataclass(frozen=True)
+class WatchProgress:
+    """A user-supplied episode count with an optional upper bound."""
+    watched: int
+    total: int | None
+
+    @classmethod
+    def parse(cls, watched, total):
+        def count(value):
+            raw = str(value).strip()
+            if not raw.isdecimal() or len(raw) > 5:
+                raise ValueError("集数须为 0–99999 之间的整数。")
+            return int(raw)
+
+        seen = count(watched or 0)
+        limit = None if total in (None, "") else count(total)
+        if limit == 0 or (limit is not None and seen > limit):
+            raise ValueError("总集数必须为正数，且不能小于已看集数。")
+        return cls(seen, limit)
+
+    def status_after_save(self, status):
+        if status == "doing" and self.watched == self.total:
+            return "done"
+        return status

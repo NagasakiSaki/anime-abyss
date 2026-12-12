@@ -1,7 +1,7 @@
 from datetime import date
 from math import ceil
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 
 from .. import db
 from ..domain import (
@@ -30,8 +30,12 @@ def search_anime(
     sort="",
     page=1,
     per_page=24,
+    min_score="",
+    min_votes="",
+    exclude_user=None,
+    pick=False,
 ):
-    page = max(1, int(page) if str(page).isdigit() else 1)
+    page = max(1, int(page) if str(page).isdecimal() and len(str(page)) <= 9 else 1)
     per_page = max(1, min(60, int(per_page)))
     stmt = select(Anime).where(Anime.active.is_(True))
 
@@ -78,7 +82,7 @@ def search_anime(
     q_clean = (q or "").strip()
     if q_clean:
         needle = normalized_text(q_clean)
-        stmt = stmt.where(Anime.search_text.contains(needle))
+        stmt = stmt.where(Anime.search_text.contains(needle, autoescape=True))
 
     if platform is not None and platform != "":
         try:
@@ -124,7 +128,23 @@ def search_anime(
         except (TypeError, ValueError):
             pass
 
-    total = db.session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    score_floor = min_score if min_score in ("6", "7", "7.5", "8", "8.5", "9") else ""
+    vote_floor = min_votes if min_votes in ("20", "100", "500", "1000", "5000") else ""
+    if score_floor:
+        stmt = stmt.where(Anime.score >= float(score_floor))
+    if vote_floor:
+        stmt = stmt.where(Anime.rating_count >= int(vote_floor))
+    if exclude_user is not None:
+        stmt = stmt.where(~Anime.id.in_(
+            select(WatchEntry.anime_id).where(WatchEntry.user_id == exclude_user)
+        ))
+
+    matches = stmt.with_only_columns(Anime.id)
+    if pick:
+        # Sample the full filtered set, without loading every Anime or its genres.
+        return db.session.scalar(matches.order_by(func.random()).limit(1))
+
+    total = db.session.scalar(select(func.count()).select_from(matches.subquery())) or 0
     pages = max(1, ceil(total / per_page))
     page = min(page, pages)
 
@@ -156,10 +176,15 @@ def search_anime(
         "sort": effective_sort,
         "preset": preset_clean if active_preset else "",
         "active_preset": active_preset,
+        "min_score": score_floor,
+        "min_votes": vote_floor,
+        "unseen": exclude_user is not None,
     }
 
 
 def get_anime_detail(anime_id, user_id=None, weights=DEFAULT_WEIGHTS):
+    if not 0 < anime_id < 2**63:
+        return None
     anime = db.session.get(Anime, anime_id)
     if anime is None:
         return None
@@ -217,7 +242,7 @@ def compare_animes(raw_ids, weights=DEFAULT_WEIGHTS):
             aid = int(item)
         except (TypeError, ValueError):
             continue
-        if aid > 0 and aid not in unique_ids:
+        if 0 < aid < 2**63 and aid not in unique_ids:
             unique_ids.append(aid)
         if len(unique_ids) >= 4:
             break
@@ -263,11 +288,17 @@ def quick_search(q, limit=8):
     if not q_clean:
         return []
     needle = normalized_text(q_clean)
-    rows = db.session.scalars(
-        select(Anime)
-        .where(Anime.active.is_(True), Anime.search_text.contains(needle))
-        .order_by(Anime.reach.desc().nulls_last(), Anime.id.asc())
+    # Search text stores normalized original and translated titles on separate lines.
+    exact = (literal("\n") + Anime.search_text + "\n").contains("\n" + needle + "\n", autoescape=True)
+    ordering = (exact.desc(), Anime.reach.desc().nulls_last(), Anime.id.asc())
+    hits = (
+        select(Anime.id)
+        .where(Anime.active.is_(True), Anime.search_text.contains(needle, autoescape=True))
+        .order_by(*ordering)
         .limit(max(1, min(20, int(limit))))
+    )
+    rows = db.session.scalars(
+        select(Anime).where(Anime.id.in_(hits)).order_by(*ordering)
     ).all()
     return [
         {

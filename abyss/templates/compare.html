@@ -10,7 +10,7 @@
 </div>
 
 {% set current_ids = items | map(attribute='anime') | map(attribute='id') | list %}
-<div class="abyss-card p-3 mb-4">
+<div class="abyss-card p-3 mb-4 picker-card" data-comparison="{{ items | map(attribute='anime') | map(attribute='title') | list | tojson | forceescape }}">
   <div class="row g-3 align-items-center">
     <div class="col-md-5 position-relative" data-anime-picker="compare" data-current-ids="{{ current_ids | join(',') }}">
       <label class="form-label" for="compare-search">搜索并添加动画（最多 4 部）</label>
@@ -23,7 +23,7 @@
         {% for item in items %}
           {% set remaining = current_ids | reject('equalto', item.anime.id) | list %}
           <span class="badge bg-azure-lt py-2 px-2 d-inline-flex align-items-center gap-2">
-            <a href="{{ url_for('catalog.detail', anime_id=item.anime.id) }}" class="text-light">{{ item.anime.title }}</a>
+            <a href="{{ url_for('catalog.detail', anime_id=item.anime.id) }}" class="text-truncate">{{ item.anime.title }}</a>
             <a href="{{ url_for('catalog.compare', ids=remaining | join(',')) }}" class="text-danger fw-bold" title="移除">×</a>
           </span>
         {% else %}

@@ -63,6 +63,8 @@ entity "watch_entry\n(关联类: 个人观影记录)" as watch_entry {
   * anime_id : INTEGER <<FK, UNIQUE1>>
   * status : VARCHAR(12) <<CHECK>>
   score : INTEGER <<CHECK 1..10>>
+  * episodes_watched : INTEGER <<0..99999>>
+  episode_total : INTEGER <<1..99999>>
   * notes : VARCHAR(1000)
   * updated_at : DATETIME
 }

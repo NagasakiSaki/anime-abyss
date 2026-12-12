@@ -47,7 +47,7 @@
       xAxis: { type: "category", data: decadeTrend.labels, ...baseAxis() },
       yAxis: [
         { type: "value", name: "作品数", nameTextStyle: { color: "#8fa6c9" }, ...baseAxis() },
-        { type: "value", name: "均分", min: 4, max: 10, nameTextStyle: { color: "#8fa6c9" }, ...baseAxis(), splitLine: { show: false } },
+        { type: "value", name: "均分", min: 0, max: 10, nameTextStyle: { color: "#8fa6c9" }, ...baseAxis(), splitLine: { show: false } },
       ],
       series: [
         {
@@ -75,6 +75,12 @@
         },
       ],
     });
+    if (elId === "home-decade-chart") {
+      chart.on("click", ({name}) => {
+        const decade = name === "<1960s" ? "pre1960" : name?.replace(/s$/, "");
+        if (decade) window.location.assign("/discover?decade=" + encodeURIComponent(decade));
+      });
+    }
   }
 
   function renderGenreChart(elId, genreDist) {
@@ -391,7 +397,8 @@
 
     const palette = ["#22d3ee", "#38bdf8", "#f472b6", "#a855f7", "#fbbf24", "#34d399"];
     const reduceQuery = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
-    let paused = Boolean(reduceQuery && reduceQuery.matches) || localStorage.getItem("abyss_motion") === "paused";
+    let paused = Boolean(reduceQuery && reduceQuery.matches);
+    try { paused ||= localStorage.getItem("abyss_motion") === "paused"; } catch { /* private browsing */ }
     let rafId = null;
     let width = 0;
     let height = 0;
@@ -493,7 +500,7 @@
     if (toggleBtn) {
       toggleBtn.addEventListener("click", () => {
         paused = !paused;
-        localStorage.setItem("abyss_motion", paused ? "paused" : "active");
+        try { localStorage.setItem("abyss_motion", paused ? "paused" : "active"); } catch { /* memory only */ }
         syncMotionUI();
         if (!paused && !rafId) loop();
         else drawFrame(false);
@@ -662,79 +669,25 @@
     });
   }
 
-  function initAnimePickers() {
-    document.querySelectorAll("[data-anime-picker]").forEach((wrap) => {
-      const input = wrap.querySelector("input[type='text']");
-      const results = wrap.querySelector(".picker-results");
-      const mode = wrap.dataset.animePicker;
-      let timer = null;
-
-      if (!input || !results) return;
-
-      input.addEventListener("input", () => {
-        clearTimeout(timer);
-        const q = input.value.trim();
-        if (!q) {
-          results.classList.add("d-none");
-          results.innerHTML = "";
-          return;
-        }
-        timer = setTimeout(async () => {
-          try {
-            const res = await fetch("/api/anime/search?q=" + encodeURIComponent(q));
-            if (!res.ok) return;
-            const data = await res.json();
-            if (!data.items.length) {
-              results.innerHTML = `<div class="p-2 text-secondary small">未找到匹配作品</div>`;
-              results.classList.remove("d-none");
-              return;
-            }
-            results.innerHTML = data.items.map((a) => `
-              <div class="picker-item" data-id="${a.id}" data-title="${escapeHtml(a.title)}">
-                <div>
-                  <div class="fw-semibold text-light small">${escapeHtml(a.title)}</div>
-                  <div class="text-secondary" style="font-size:0.72rem">${escapeHtml(a.platform)}${a.year ? " · " + a.year : ""} · 评分 ${a.score != null ? a.score.toFixed(1) : "—"}</div>
-                </div>
-                <span class="badge bg-azure-lt">${mode === "compare" ? "+ 对比" : "选择"}</span>
-              </div>
-            `).join("");
-            results.classList.remove("d-none");
-            results.querySelectorAll(".picker-item").forEach((item) => {
-              item.addEventListener("click", () => {
-                const id = item.dataset.id;
-                const title = item.dataset.title;
-                if (mode === "compare") {
-                  const current = (wrap.dataset.currentIds || "").split(",").filter(Boolean);
-                  if (!current.includes(id) && current.length < 4) current.push(id);
-                  window.location.href = "/compare?ids=" + current.join(",");
-                } else if (mode === "library") {
-                  const hidden = document.getElementById("quick-add-anime-id");
-                  const label = document.getElementById("quick-add-selected");
-                  if (hidden) hidden.value = id;
-                  if (label) label.textContent = `已选：${title} (#${id})`;
-                  input.value = title;
-                  results.classList.add("d-none");
-                }
-              });
-            });
-          } catch (_) {}
-        }, 220);
-      });
-
-      document.addEventListener("click", (e) => {
-        if (!wrap.contains(e.target)) results.classList.add("d-none");
-      });
-    });
-  }
-
   function initMobileNav() {
     const toggle = document.getElementById("abyss-nav-toggle");
     const sidebar = document.getElementById("abyss-sidebar");
     if (!toggle || !sidebar) return;
-    toggle.addEventListener("click", () => sidebar.classList.toggle("open"));
+    const setOpen = (open) => {
+      sidebar.classList.toggle("open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+      if (open) sidebar.querySelector("a")?.focus();
+    };
+    toggle.addEventListener("click", () => setOpen(!sidebar.classList.contains("open")));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && sidebar.classList.contains("open")) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
     document.addEventListener("click", (e) => {
       if (sidebar.classList.contains("open") && !sidebar.contains(e.target) && !toggle.contains(e.target)) {
-        sidebar.classList.remove("open");
+        setOpen(false);
       }
     });
   }
@@ -747,7 +700,6 @@
     initMobileNav();
     initIceberg();
     initWeightForms();
-    initAnimePickers();
 
     const payloadEl = document.getElementById("abyss-page-data");
     if (!payloadEl) return;

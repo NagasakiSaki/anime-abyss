@@ -32,7 +32,7 @@ def login_view():
             login_user(user)
             return redirect(next_location())
         flash("用户名或密码有误。", "error")
-    return render_template("auth.html", mode="login", username=name, next=request.args.get("next", ""))
+    return render_template("auth.html", mode="login", username=name, next=request.values.get("next", ""))
 
 
 @bp.route("/register", methods=("GET", "POST"))
@@ -47,10 +47,10 @@ def register_view():
                 raise ValueError("两次密码输入不一致。")
             user = register(name, password)
             login_user(user)
-            return redirect(url_for("catalog.home"))
+            return redirect(next_location())
         except ValueError as error:
             flash(str(error), "error")
-    return render_template("auth.html", mode="register", username=name)
+    return render_template("auth.html", mode="register", username=name, next=request.values.get("next", ""))
 
 
 @bp.post("/logout")

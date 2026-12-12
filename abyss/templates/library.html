@@ -1,35 +1,28 @@
 {% extends "base.html" %}
-{% block title %}个人观影空间 · Anime Abyss{% endblock %}
+{% from "_shelf.html" import progress, progress_fields, advance, compare_button with context %}
+{% block title %}我的片单 · Anime Abyss{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-  <div>
-    <h1 class="h2 text-light mb-1">{{ current_user.username }} 的个人观影空间</h1>
-    <div class="text-secondary small">所有观影记录严格按当前登录账户隔离存储，随时驱动你的偏好画像与个性化推荐。</div>
+<div class="shelf-heading">
+  <h1>我的片单</h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-abyss" href="{{ url_for('library.export_csv') }}" title="导出当前账户的所有记录，包含私人备注"><i data-lucide="download"></i>全部导出 CSV</a>
+    <a class="btn btn-sm btn-abyss" href="{{ url_for('library.profile_report') }}"><i data-lucide="sparkles"></i>偏好与推荐</a>
   </div>
-  <a href="{{ url_for('library.profile_report') }}" class="btn btn-abyss">生成偏好画像报告与推荐 →</a>
 </div>
-
-<div class="row g-2 mb-4">
-  <div class="col-4 col-md-2">
-    <a href="{{ url_for('library.my_library', sort=sort) }}" class="abyss-kpi d-block text-center {% if not active_status %}border-info{% endif %}">
-      <div class="abyss-kpi-label">全部记录</div>
-      <div class="abyss-kpi-value fs-3">{{ total }}</div>
+<nav class="library-tabs" aria-label="状态筛选">
+  {% for key, label in [('', '全部')] + statuses.items() | list %}
+    <a href="{{ url_for('library.my_library', status=key, sort=sort, keyword=keyword) }}"
+       {% if active_status == key %}aria-current="page"{% endif %}>
+      {{ label }}<span>{{ counts[key] if key else total }}</span>
     </a>
-  </div>
-  {% for key, label in statuses.items() %}
-    <div class="col-4 col-md-2">
-      <a href="{{ url_for('library.my_library', status=key, sort=sort) }}" class="abyss-kpi d-block text-center {% if active_status == key %}border-info{% endif %}">
-        <div class="abyss-kpi-label">{{ label }}</div>
-        <div class="abyss-kpi-value fs-3">{{ counts[key] }}</div>
-      </a>
-    </div>
   {% endfor %}
-</div>
+</nav>
 
-<div class="abyss-card p-3 mb-4">
-  <h2 class="h4 text-light mb-3">快速添加观影记录</h2>
-  <form method="post" action="{{ url_for('library.save_entry') }}" class="row g-2 align-items-end">
+<details class="abyss-card picker-card p-3 mb-3" {% if not total %}open{% endif %}>
+  <summary class="fw-semibold">快速添加观影记录</summary>
+  <form method="post" action="{{ url_for('library.save_entry') }}" class="row g-2 mt-1 align-items-end">
+    <input type="hidden" name="create_only" value="1">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="anime_id" id="quick-add-anime-id" required>
     <input type="hidden" name="next" value="{{ request.full_path }}">
@@ -61,83 +54,82 @@
       <button type="submit" class="btn btn-sm btn-abyss w-100">保存</button>
     </div>
   </form>
-</div>
+</details>
 
-<div class="abyss-card">
-  <div class="abyss-card-header">
-    <h2 class="h4 m-0 text-light">我的观影列表（{{ entries | length }} 条）</h2>
-    <div class="d-flex gap-2">
-      <a href="{{ url_for('library.my_library', status=active_status, sort='updated') }}" class="btn btn-sm {% if sort == 'updated' %}btn-abyss{% else %}btn-outline-abyss{% endif %}">最近更新</a>
-      <a href="{{ url_for('library.my_library', status=active_status, sort='score') }}" class="btn btn-sm {% if sort == 'score' %}btn-abyss{% else %}btn-outline-abyss{% endif %}">个人评分</a>
-      <a href="{{ url_for('library.my_library', status=active_status, sort='anime_score') }}" class="btn btn-sm {% if sort == 'anime_score' %}btn-abyss{% else %}btn-outline-abyss{% endif %}">社区评分</a>
+<form class="library-search" method="get" action="{{ url_for('library.my_library') }}">
+  <input type="hidden" name="status" value="{{ active_status }}">
+  <input type="search" name="keyword" value="{{ keyword }}" maxlength="120" class="form-control form-control-sm" aria-label="搜索片单" placeholder="搜索片名或私人备注">
+  <select name="sort" aria-label="片单排序" class="form-select form-select-sm">
+    {% for key, name in [('updated','最近更新'),('score','个人评分'),('anime_score','社区评分')] %}
+    <option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-sm btn-outline-abyss" type="submit">筛选</button>
+</form>
+
+<section class="watch-list" aria-label="筛选结果">
+  {% for e in entries %}
+  <article class="watch-row" id="entry-{{ e.anime_id }}">
+    <div class="watch-info">
+      <img src="{{ url_for('catalog.cover_image', anime_id=e.anime_id) }}" loading="lazy" alt="">
+      <div class="flex-fill overflow-hidden">
+        <a class="poster-title text-truncate" href="{{ url_for('catalog.detail', anime_id=e.anime_id) }}">{{ e.anime.title }}</a>
+        <div class="poster-meta text-truncate">
+          {{ statuses[e.status] }} · {{ e.anime.year or '年代未知' }} · 社区 {{ e.anime.score | decimal }} · {{ '我评 %s 分' | format(e.score) if e.score else '未评分' }}
+        </div>
+        {% if e.notes %}<p class="private-note text-truncate" title="{{ e.notes }}">{{ e.notes }}</p>{% endif %}
+      </div>
+      {{ progress(e) }}
+      <div class="d-flex gap-2">
+        {{ advance(e) }}
+        {{ compare_button(e.anime) }}
+      </div>
     </div>
-  </div>
-  {% if entries %}
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
-          <tr>
-            <th>作品</th>
-            <th>冰山层</th>
-            <th>状态、个人评分与备注（支持直接修改）</th>
-            <th class="text-end">删除</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for e in entries %}
-            <tr>
-              <td>
-                <div class="d-flex align-items-center gap-2">
-                  <img src="{{ url_for('catalog.cover_image', anime_id=e.anime_id) }}" alt="" loading="lazy" referrerpolicy="no-referrer" class="rounded flex-shrink-0" style="width:36px;height:50px;object-fit:cover;background:#071326;" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
-                  <div>
-                    <a href="{{ url_for('catalog.detail', anime_id=e.anime_id) }}" class="fw-semibold text-light">{{ e.anime.title }}</a>
-                    <div class="text-secondary" style="font-size:0.74rem;">
-                      {{ platforms.get(e.anime.platform, '其他') }}{% if e.anime.year %} · {{ e.anime.year }}{% endif %} · Bangumi {{ e.anime.score | decimal(1) }}
-                    </div>
-                  </div>
-                </div>
-              </td>
-              <td>
-                <span class="tier-badge tier-{{ e.anime.tier if e.anime.tier is not none else 'none' }}">
-                  {{ tiers[e.anime.tier] if e.anime.tier is not none else '未分层' }}
-                </span>
-              </td>
-              <td>
-                <form method="post" action="{{ url_for('library.save_entry') }}" class="d-flex flex-wrap gap-1 align-items-center">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <input type="hidden" name="anime_id" value="{{ e.anime_id }}">
-                  <input type="hidden" name="next" value="{{ request.full_path }}">
-                  <select name="status" class="form-select form-select-sm" style="width:auto;" aria-label="状态">
-                    {% for key, label in statuses.items() %}
-                      <option value="{{ key }}" {% if e.status == key %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                  </select>
-                  <select name="score" class="form-select form-select-sm" style="width:auto;" aria-label="个人评分">
-                    <option value="">未评</option>
-                    {% for s in range(10, 0, -1) %}
-                      <option value="{{ s }}" {% if e.score == s %}selected{% endif %}>{{ s }}分</option>
-                    {% endfor %}
-                  </select>
-                  <input type="text" name="notes" value="{{ e.notes }}" maxlength="1000" class="form-control form-control-sm" style="min-width:150px; flex:1;" placeholder="添加或修改备注..." aria-label="个人备注">
-                  <button type="submit" class="btn btn-sm btn-outline-abyss">保存</button>
-                </form>
-              </td>
-              <td class="text-end">
-                <form method="post" action="{{ url_for('library.remove_entry', anime_id=e.anime_id) }}" class="d-inline">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <input type="hidden" name="next" value="{{ request.full_path }}">
-                  <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
-                </form>
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    <details>
+      <summary>编辑记录</summary>
+      <div class="row g-3 align-items-end">
+        <form method="post" action="{{ url_for('library.save_entry') }}" class="col-lg-10">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="anime_id" value="{{ e.anime_id }}">
+          <input type="hidden" name="next" value="{{ request.full_path }}#entry-{{ e.anime_id }}">
+          <div class="row g-2">
+            <div class="col-md-6">{{ progress_fields(e) }}</div>
+            <div class="col-6 col-md-3">
+              <label class="form-label" for="status-{{ e.id }}">观影状态</label>
+              <select name="status" id="status-{{ e.id }}" class="form-select form-select-sm">
+                {% for key, label in statuses.items() %}
+                <option value="{{ key }}" {% if e.status == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label" for="score-{{ e.id }}">个人评分</label>
+              <select name="score" id="score-{{ e.id }}" class="form-select form-select-sm">
+                <option value="">未评</option>
+                {% for n in range(10, 0, -1) %}
+                  <option value="{{ n }}" {% if e.score == n %}selected{% endif %}>{{ n }} 分</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="d-flex align-items-end gap-2 mt-2">
+            <textarea name="notes" aria-label="个人备注" placeholder="写一条私人备注" class="form-control" rows="2" maxlength="1000">{{ e.notes }}</textarea>
+            <button type="submit" class="btn btn-sm btn-abyss">保存</button>
+          </div>
+        </form>
+        <form class="col-lg-2" method="post" data-confirm-delete action="{{ url_for('library.remove_entry', anime_id=e.anime_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="btn btn-sm btn-outline-danger" type="submit">删除记录</button>
+        </form>
+      </div>
+    </details>
+  </article>
   {% else %}
-    <div class="p-5 text-center text-secondary">
-      当前列表为空。你可以直接在上方搜索添加作品，或前往 <a href="{{ url_for('catalog.discover') }}">动画发现页</a> 浏览并标记。
-    </div>
-  {% endif %}
-</div>
+  <div class="abyss-card p-4 text-center">
+    {% if keyword or active_status %}没有匹配的记录。<a href="{{ url_for('library.my_library') }}">查看全部</a>
+    {% else %}片单还是空的。<a href="{{ url_for('catalog.discover') }}">去发现动画</a>{% endif %}
+  </div>
+  {% endfor %}
+</section>
 {% endblock %}

@@ -72,6 +72,13 @@ class Anime(db.Model):
         Index("ix_anime_hardcore", "active", "hardcore_score"),
         Index("ix_anime_bgm_rank", "active", "bgm_rank"),
         Index("ix_anime_region", "active", "region", "source_type"),
+        # Cover aggregate queries and avoid sorting entire rows with large infobox/summary fields.
+        Index("ix_anime_stats", active, score, year, rating_count),
+        Index("ix_anime_rank_order", active, bgm_rank, bayes_score.desc(), reach.desc(), id),
+        Index("ix_anime_votes", active, rating_count.desc(), id, reach),
+        Index("ix_anime_tier_scores", active, tier, score.desc(), rating_count.desc(), id),
+        Index("ix_anime_search", active, search_text, reach),
+        Index("ix_anime_gems", active, reach, rating_count, bayes_score),
     )
 
     @property
@@ -94,6 +101,8 @@ class WatchEntry(db.Model):
     anime_id = db.Column(db.ForeignKey("anime.id"), nullable=False)
     status = db.Column(db.String(12), nullable=False)
     score = db.Column(db.Integer)
+    episodes_watched = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    episode_total = db.Column(db.Integer)
     notes = db.Column(db.String(1000), nullable=False, default="")
     updated_at = db.Column(db.DateTime, nullable=False, default=now_utc)
     anime = db.relationship("Anime", lazy="joined")
@@ -102,6 +111,8 @@ class WatchEntry(db.Model):
         UniqueConstraint("user_id", "anime_id"),
         CheckConstraint("status in ('wish','doing','done','on_hold','dropped')"),
         CheckConstraint("score IS NULL OR score BETWEEN 1 AND 10"),
+        CheckConstraint("episodes_watched BETWEEN 0 AND 99999"),
+        CheckConstraint("episode_total BETWEEN 1 AND 99999 AND episode_total >= episodes_watched"),
     )
 
 

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_shelf.html" import compare_button, progress_fields with context %}
 {% block title %}{{ anime.title }} · Anime Abyss{% endblock %}
 
 {% block content %}
@@ -59,7 +60,7 @@
           <i data-lucide="external-link" class="lucide-sm" aria-hidden="true"></i>
           <span>前往 Bangumi 详情页</span>
         </a>
-        <a href="{{ url_for('catalog.compare', ids=anime.id) }}" class="btn btn-sm btn-outline-abyss">加入对比</a>
+        {{ compare_button(anime) }}
         <form method="post" action="{{ url_for('catalog.refresh_anime', anime_id=anime.id) }}" class="m-0">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-sm btn-outline-abyss">同步实时数据</button>
@@ -315,7 +316,7 @@
                 <label class="form-label" for="entry-status">状态</label>
                 <select id="entry-status" name="status" class="form-select form-select-sm" required>
                   {% for key, label in statuses.items() %}
-                    <option value="{{ key }}" {% if entry and entry.status == key %}selected{% elif not entry and key == 'done' %}selected{% endif %}>{{ label }}</option>
+                    <option value="{{ key }}" {% if entry and entry.status == key %}selected{% elif not entry and key == 'wish' %}selected{% endif %}>{{ label }}</option>
                   {% endfor %}
                 </select>
               </div>
@@ -330,12 +331,13 @@
               </div>
             </div>
             <div class="mb-3">
-              <textarea id="entry-notes" name="notes" rows="2" maxlength="1000" class="form-control form-control-sm" placeholder="一句话短评或标记备注...">{{ entry.notes if entry else '' }}</textarea>
+              {{ progress_fields(entry) }}
+              <textarea aria-label="我的备注" id="entry-notes" name="notes" rows="2" maxlength="1000" class="form-control form-control-sm" placeholder="一句话短评或标记备注...">{{ entry.notes if entry else '' }}</textarea>
             </div>
             <button type="submit" class="btn btn-abyss btn-sm w-100">{{ '更新观影记录' if entry else '加入我的列表' }}</button>
           </form>
           {% if entry %}
-            <form method="post" action="{{ url_for('library.remove_entry', anime_id=anime.id) }}" class="mt-2">
+            <form method="post" action="{{ url_for('library.remove_entry', anime_id=anime.id) }}" data-confirm-delete class="mt-2">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="next" value="{{ request.path }}">
               <button type="submit" class="btn btn-outline-danger btn-sm w-100">从列表移除</button>

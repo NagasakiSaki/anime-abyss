@@ -15,7 +15,7 @@
 | `User` / `RegisteredUser` / `Administrator` | `user` | **泛化关系 → 单表继承（Single Table Inheritance）**。两类角色属性高度一致，仅权限存在差异，通过布尔鉴别列 `is_admin`（0=注册用户，1=管理员）区分，避免多表 JOIN 并简化 Flask-Login 加载。 |
 | `Anime` +（逻辑指标 `AnimeMetrics`） | `anime` | **1:1 关联物理合并**。作品元数据与预计算的受众广度指标（`reach`, `cohort_reach`, `tier`, `dispersion`）具有严格 1:1 生命周期，合并至同一宽表可消除每次分页/排序/筛选的 1:1 连接开销，并支持单表复合索引。 |
 | `AnimeGenre` | `anime_genre` | 受控题材多值属性规范化为独立关联表，采用 `(anime_id, label)` 联合主键保证同一作品在同一题材中最多计一次，并对 `label` 建索引加速按题材筛选与聚合。 |
-| `WatchEntry` | `watch_entry` | **关联类（Association Class）映射**。`RegisteredUser` 与 `Anime` 的多对多观影关系携带 `status`、`score`、`notes`、`updated_at` 业务属性，映射为独立表，设置 `UNIQUE(user_id, anime_id)` 保证语义唯一性，配合 `CHECK` 约束保障五态枚举与 1–10 分区间合法。 |
+| `WatchEntry` | `watch_entry` | **关联类（Association Class）映射**。`RegisteredUser` 与 `Anime` 的多对多观影关系携带 `status`、`score`、`episodes_watched`、`episode_total`、`notes`、`updated_at` 业务属性，映射为独立表，设置 `UNIQUE(user_id, anime_id)` 保证语义唯一性，配合 `CHECK` 约束保障五态枚举与 1–10 分区间合法。 |
 | `ImportRun` | `import_run` | 快照版本与导入诊断审计实体，直接映射为独立表，记录每次成功发布与失败回滚的完整元信息。 |
 | `AnimeRaterInsight` | `anime_rater_insight` | **按需稀疏缓存表（1:0..1）**。仅对用户点击「透视评分用户资历」的作品保存 ~250 字节抽样聚合统计（7 天 TTL），零全库空间膨胀。 |
 
@@ -75,6 +75,8 @@
 | `anime_id` | INTEGER | NOT NULL, FK(`anime.id`) | 关联动画 |
 | `status` | VARCHAR(12) | NOT NULL, CHECK(`wish/doing/done/on_hold/dropped`) | 五态观影状态 |
 | `score` | INTEGER | 可空, CHECK(`1..10`) | 个人 1–10 整数评分 |
+| `episodes_watched` | INTEGER | NOT NULL, DEFAULT 0, CHECK(0..99999) | 已看集数 |
+| `episode_total` | INTEGER | 可空, CHECK(1..99999 且不小于已看集数) | 用户填写的总集数，空值代表未知 |
 | `notes` | VARCHAR(1000) | NOT NULL, DEFAULT `""` | 个人备注 |
 | `updated_at` | DATETIME | NOT NULL | 最后更新时间 |
 | — | 复合唯一 | `UNIQUE(user_id, anime_id)` | 每位用户对每部作品仅保留一条记录 |
@@ -117,7 +119,7 @@
 | Blueprint | 方法与路径 | 权限 | 用例 | 职责 |
 | --- | --- | --- | --- | --- |
 | `catalog` | `GET /` | 公开 | UC07 | 首页 Dashboard（宏观 KPI、热门与小众佳作、年代/题材真实 ECharts 图表） |
-| `catalog` | `GET /discover` | 公开 | UC03 | 动画发现页（支持 `preset` 6 项严门槛一键精选、`region`/`source`/`platform`/`genre`/`decade`/`tier` 与 `bgm_rank` 排序） |
+| `catalog` | `GET /discover` | 公开 | UC03 | 动画发现页（支持 `preset` 6 项严门槛一键精选、`region`/`source`/`platform`/`genre`/`decade`/`tier` 与 `bgm_rank` 排序）。可组合 `min_score`、`min_votes` 和登录后的 `unseen=1`。`pick=1` 将随机命中的作品重定向至详情页 |
 | `catalog` | `GET /anime/<int:anime_id>` | 公开 | UC04/UC06 | 动画详情页（高清封面、Bangumi Infobox 详细信息、跳转原页、评分分布、评分者资历透视、婆罗门 v3 试算） |
 | `catalog` | `GET /cover/<int:anime_id>` | 公开 | UC04 | 高清官方封面同源代理（按需拉取 + 本地有界 LRU/TTL 缓存，离线无缝回退 SVG） |
 | `catalog` | `POST /anime/<int:anime_id>/refresh` | 公开+CSRF | UC04 | 单条目实时同步官方 OpenAPI v0 评分/收藏/Infobox/高清封面（60s 冷却） |
@@ -129,8 +131,11 @@
 | `catalog` | `GET /api/analytics/charts` | 公开 | UC07 | 受众分析 ECharts 真实聚合数据接口（支持按载体/年代过滤） |
 | `catalog` | `GET /api/anime/search` | 公开 | UC13/UC09 | 轻量级作品自动补全检索 JSON（供对比页与个人空间快速添加） |
 | `accounts` | `GET/POST /login`, `/register`, `/account`; `POST /logout` | 公开/登录 | UC01/UC02 | 账户认证与改密 |
-| `library` | `GET /library` | 登录 | UC09–UC11 | 个人观影空间（五态过滤、列表管理、快速添加） |
-| `library` | `POST /library/entries` | 登录+CSRF | UC09/UC10 | 新增或更新本人观影记录 |
+| `library` | `GET /library` | 登录 | UC09–UC11 | 个人观影空间（五态过滤、片名和备注关键词 `keyword`、列表管理、快速添加） |
+| `library` | `POST /library/entries` | 登录+CSRF | UC09/UC10 | 新增或更新本人观影记录，支持 `watched` 与 `total` |
+| `library` | `POST /library/entries/<int:anime_id>/wish` | 登录+CSRF | UC09 | 仅新增想看，已有记录不变 |
+| `library` | `POST /library/entries/<int:anime_id>/advance` | 登录+CSRF | UC10 | 按旧值 `previous` 条件更新，增加一集并判断是否完播 |
+| `library` | `GET /library/export.csv` | 登录 | UC10 | 下载本人全量记录，UTF-8 BOM，禁止缓存 |
 | `library` | `POST /library/entries/<int:anime_id>/delete` | 登录+CSRF | UC11 | 删除本人观影记录 |
 | `library` | `GET /profile/report` | 登录 | UC12/UC14 | 个人偏好画像报告页（婆罗门指数、审美雷达图、二次元成分鉴定、个性化推荐） |
 | `admin` | `GET/POST /admin/` | 管理员+CSRF | UC15 | 管理员本地归档导入与历史诊断控制台 |

@@ -76,8 +76,8 @@ def home_dashboard():
         .limit(6)
     ).all()
 
-    hidden_gems = db.session.scalars(
-        select(Anime)
+    gem_ids = (
+        select(Anime.id)
         .where(
             Anime.active.is_(True),
             Anime.reach.is_not(None),
@@ -87,6 +87,10 @@ def home_dashboard():
         )
         .order_by(Anime.bayes_score.desc(), Anime.reach.asc(), Anime.id.asc())
         .limit(6)
+    )
+    hidden_gems = db.session.scalars(
+        select(Anime).where(Anime.id.in_(gem_ids))
+        .order_by(Anime.bayes_score.desc(), Anime.reach.asc(), Anime.id.asc())
     ).all()
     if not hidden_gems:
         hidden_gems = db.session.scalars(
@@ -118,7 +122,7 @@ def home_dashboard():
         for idx in range(5)
     ]
 
-    charts = analytics_charts()
+    charts = analytics_charts(overview=True)
     return {
         "total_active": total_active,
         "stratified": stratified,
@@ -132,7 +136,7 @@ def home_dashboard():
     }
 
 
-def analytics_charts(platform=None, decade=None, genre="", region="", source_type=""):
+def analytics_charts(platform=None, decade=None, genre="", region="", source_type="", *, overview=False):
     base = _apply_common_filters(
         select(Anime).where(Anime.active.is_(True)),
         platform=platform, decade=decade, genre=genre, region=region, source_type=source_type,
@@ -141,7 +145,64 @@ def analytics_charts(platform=None, decade=None, genre="", region="", source_typ
 
     total_filtered = db.session.scalar(select(func.count()).select_from(sub)) or 0
 
-    # 1. Score distribution bins: 1..10 integer buckets (1-2, 2-3, ..., 9-10)
+    # Decade trend (count & avg score) aggregated directly in SQLite
+    decade_expr = case(
+        (sub.c.year.is_(None), "未知"),
+        (sub.c.year < 1960, "<1960s"),
+        else_=(sub.c.year - sub.c.year % 10),
+    )
+    decade_rows = db.session.execute(
+        select(
+            decade_expr.label("dec"),
+            func.count(sub.c.id),
+            func.avg(sub.c.score),
+        ).group_by("dec")
+    ).all()
+    dec_counts = {}
+    dec_avgs = {}
+    unknown_date_count = 0
+    for dec_key, cnt, avg_sc in decade_rows:
+        if dec_key == "未知":
+            unknown_date_count = int(cnt)
+            continue
+        label = dec_key if isinstance(dec_key, str) else f"{int(dec_key)}s"
+        dec_counts[label] = int(cnt)
+        dec_avgs[label] = round(float(avg_sc), 2) if avg_sc is not None else None
+
+    present_decades = sorted(dec_counts, key=lambda d: 0 if d == "<1960s" else int(d[:-1]))
+    decade_trend = {
+        "labels": present_decades,
+        "counts": [dec_counts[d] for d in present_decades],
+        "avg_scores": [dec_avgs[d] for d in present_decades],
+        "unknown_count": unknown_date_count,
+    }
+
+    # Genre distribution (top 15) + unmapped count
+    genre_rows = db.session.execute(
+        select(AnimeGenre.label, func.count(AnimeGenre.anime_id), func.avg(sub.c.score))
+        .join(sub, AnimeGenre.anime_id == sub.c.id)
+        .group_by(AnimeGenre.label)
+        .order_by(func.count(AnimeGenre.anime_id).desc(), AnimeGenre.label.asc())
+        .limit(15)
+    ).all()
+    mapped_anime_count = db.session.scalar(
+        select(func.count(func.distinct(AnimeGenre.anime_id)))
+        .join(sub, AnimeGenre.anime_id == sub.c.id)
+    ) or 0
+    unmapped_count = max(0, total_filtered - mapped_anime_count)
+    genre_dist = {
+        "labels": [r[0] for r in genre_rows],
+        "counts": [int(r[1]) for r in genre_rows],
+        "avg_scores": [round(float(r[2]), 2) if r[2] is not None else None for r in genre_rows],
+        "mapped_count": mapped_anime_count,
+        "unmapped_count": unmapped_count,
+        "unmapped_pct": round(unmapped_count / total_filtered * 100.0, 1) if total_filtered else 0.0,
+    }
+
+    if overview:
+        return {"decade_trend": decade_trend, "genre_dist": genre_dist}
+
+    # Score distribution bins: 1..10 integer buckets (1-2, 2-3, ..., 9-10)
     score_bucket = case(
         (sub.c.score < 2, "1-2"),
         (sub.c.score < 3, "2-3"),
@@ -166,62 +227,7 @@ def analytics_charts(platform=None, decade=None, genre="", region="", source_typ
         "scored_total": sum(score_map.values()),
     }
 
-    # 2. Decade trend (count & avg score) aggregated directly in SQLite
-    decade_expr = case(
-        (sub.c.year.is_(None), "未知"),
-        (sub.c.year < 1960, "<1960s"),
-        else_=((sub.c.year / 10) * 10),
-    )
-    decade_rows = db.session.execute(
-        select(
-            decade_expr.label("dec"),
-            func.count(sub.c.id),
-            func.avg(sub.c.score),
-        ).group_by("dec")
-    ).all()
-    dec_counts = {}
-    dec_avgs = {}
-    unknown_date_count = 0
-    for dec_key, cnt, avg_sc in decade_rows:
-        if dec_key == "未知":
-            unknown_date_count = int(cnt)
-            continue
-        label = dec_key if isinstance(dec_key, str) else f"{int(dec_key)}s"
-        dec_counts[label] = int(cnt)
-        dec_avgs[label] = round(float(avg_sc), 2) if avg_sc is not None else None
-
-    decade_order = ["<1960s", "1960s", "1970s", "1980s", "1990s", "2000s", "2010s", "2020s"]
-    present_decades = [d for d in decade_order if dec_counts.get(d, 0) > 0]
-    decade_trend = {
-        "labels": present_decades,
-        "counts": [dec_counts[d] for d in present_decades],
-        "avg_scores": [dec_avgs[d] for d in present_decades],
-        "unknown_count": unknown_date_count,
-    }
-
-    # 3. Genre distribution (top 15) + unmapped count
-    genre_rows = db.session.execute(
-        select(AnimeGenre.label, func.count(AnimeGenre.anime_id), func.avg(sub.c.score))
-        .join(sub, AnimeGenre.anime_id == sub.c.id)
-        .group_by(AnimeGenre.label)
-        .order_by(func.count(AnimeGenre.anime_id).desc(), AnimeGenre.label.asc())
-        .limit(15)
-    ).all()
-    mapped_anime_count = db.session.scalar(
-        select(func.count(func.distinct(AnimeGenre.anime_id)))
-        .join(sub, AnimeGenre.anime_id == sub.c.id)
-    ) or 0
-    unmapped_count = max(0, total_filtered - mapped_anime_count)
-    genre_dist = {
-        "labels": [r[0] for r in genre_rows],
-        "counts": [int(r[1]) for r in genre_rows],
-        "avg_scores": [round(float(r[2]), 2) if r[2] is not None else None for r in genre_rows],
-        "mapped_count": mapped_anime_count,
-        "unmapped_count": unmapped_count,
-        "unmapped_pct": round(unmapped_count / total_filtered * 100.0, 1) if total_filtered else 0.0,
-    }
-
-    # 4. Popularity vs Score scatter (stratified across 5 tiers, up to 350 points for smooth rendering)
+    # Popularity vs Score scatter (stratified across 5 tiers, up to 350 points for smooth rendering)
     scatter_points = []
     per_tier_cap = 70
     for t in range(5):
@@ -251,7 +257,7 @@ def analytics_charts(platform=None, decade=None, genre="", region="", source_typ
                 "tier_label": TIERS[r[7]],
             })
 
-    # 5. Top 12 Rating Count vs Collection Count ranking chart
+    # Top 12 Rating Count vs Collection Count ranking chart
     top_rows = db.session.execute(
         select(
             sub.c.id, sub.c.name_cn, sub.c.name,
@@ -400,7 +406,7 @@ def iceberg_view_data(tier=0, platform=None, genre="", region="", source_type=""
     except (TypeError, ValueError):
         tier_int = 0
     tier_int = max(0, min(4, tier_int))
-    page = max(1, int(page) if str(page).isdigit() else 1)
+    page = max(1, int(page) if str(page).isdecimal() and len(str(page)) <= 9 else 1)
 
     base = _apply_common_filters(
         select(Anime).where(Anime.active.is_(True), Anime.tier.is_not(None)),

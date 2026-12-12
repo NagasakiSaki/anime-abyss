@@ -74,38 +74,42 @@ def create_app(config=None):
 
     # Backward-compatible lightweight schema upgrade for existing local SQLite databases
     with app.app_context():
-        try:
-            with db.engine.begin() as conn:
-                tables = {row[0] for row in conn.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='table'")}
-                if "anime" in tables:
-                    cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(anime)")}
-                    for col_name, col_type in (
-                        ("synced_at", "DATETIME"),
-                        ("polarization", "FLOAT"),
-                        ("bayes_score", "FLOAT"),
-                        ("completion_rate", "FLOAT"),
-                        ("drop_rate", "FLOAT"),
-                        ("watched_ratio", "REAL"),
-                        ("craft_score", "REAL"),
-                        ("franchise_count", "INTEGER"),
-                        ("independence_score", "REAL"),
-                        ("hardcore_score", "REAL"),
-                        ("directors", "JSON NOT NULL DEFAULT '[]'"),
-                        ("studios", "JSON NOT NULL DEFAULT '[]'"),
-                        ("infobox", "JSON NOT NULL DEFAULT '[]'"),
-                        ("region", "VARCHAR(16)"),
-                        ("source_type", "VARCHAR(16)"),
-                    ):
-                        if col_name not in cols:
-                            conn.exec_driver_sql(f"ALTER TABLE anime ADD COLUMN {col_name} {col_type}")
-                    conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_anime_bayes ON anime (active, bayes_score)")
-                    conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_anime_hardcore ON anime (active, hardcore_score)")
-                    conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_anime_bgm_rank ON anime (active, bgm_rank)")
-                    conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_anime_region ON anime (active, region, source_type)")
-                if "anime" in tables and "anime_rater_insight" not in tables:
-                    models.AnimeRaterInsight.__table__.create(bind=conn, checkfirst=True)
-        except Exception:
-            pass
+        db.create_all()
+        with db.engine.begin() as conn:
+            columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(watch_entry)")}
+            if "episodes_watched" not in columns:
+                conn.exec_driver_sql(
+                    "ALTER TABLE watch_entry ADD COLUMN episodes_watched INTEGER NOT NULL "
+                    "DEFAULT 0 CHECK (episodes_watched BETWEEN 0 AND 99999)"
+                )
+            if "episode_total" not in columns:
+                conn.exec_driver_sql(
+                    "ALTER TABLE watch_entry ADD COLUMN episode_total INTEGER "
+                    "CHECK (episode_total BETWEEN 1 AND 99999 AND episode_total >= episodes_watched)"
+                )
+            cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(anime)")}
+            for col_name, col_type in (
+                ("synced_at", "DATETIME"),
+                ("polarization", "FLOAT"),
+                ("bayes_score", "FLOAT"),
+                ("completion_rate", "FLOAT"),
+                ("drop_rate", "FLOAT"),
+                ("watched_ratio", "REAL"),
+                ("craft_score", "REAL"),
+                ("franchise_count", "INTEGER"),
+                ("independence_score", "REAL"),
+                ("hardcore_score", "REAL"),
+                ("directors", "JSON NOT NULL DEFAULT '[]'"),
+                ("studios", "JSON NOT NULL DEFAULT '[]'"),
+                ("infobox", "JSON NOT NULL DEFAULT '[]'"),
+                ("region", "VARCHAR(16)"),
+                ("source_type", "VARCHAR(16)"),
+            ):
+                if col_name not in cols:
+                    conn.exec_driver_sql(f"ALTER TABLE anime ADD COLUMN {col_name} {col_type}")
+            for index in models.Anime.__table__.indexes:
+                index.create(bind=conn, checkfirst=True)
+
     from .views.accounts import bp as accounts
     from .views.catalog import bp as catalog
     from .views.library import bp as library

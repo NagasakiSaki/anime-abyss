@@ -30,10 +30,11 @@
             <button type="submit" class="btn btn-abyss w-100">立即登录</button>
           </form>
           <div class="text-center text-secondary small mt-3">
-            还没有账户？<a href="{{ url_for('accounts.register_view') }}">立即注册</a>
+            还没有账户？<a href="{{ url_for('accounts.register_view', next=next) }}">立即注册</a>
           </div>
         {% elif mode == 'register' %}
           <form method="post" action="{{ url_for('accounts.register_view') }}">
+            <input type="hidden" name="next" value="{{ next }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="mb-3">
               <label class="form-label" for="username">用户名（3–32 位字母、数字、汉字、下划线或连字符）</label>
@@ -50,7 +51,7 @@
             <button type="submit" class="btn btn-abyss w-100">注册并进入个人空间</button>
           </form>
           <div class="text-center text-secondary small mt-3">
-            已有账户？<a href="{{ url_for('accounts.login_view') }}">返回登录</a>
+            已有账户？<a href="{{ url_for('accounts.login_view', next=next) }}">返回登录</a>
           </div>
         {% else %}
           <p class="text-secondary small mb-3">当前登录用户：<strong class="text-light">{{ username }}</strong></p>
