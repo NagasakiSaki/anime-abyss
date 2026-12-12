@@ -103,9 +103,13 @@
       {{ selected_layer.label }}
       <small class="text-secondary ms-1">{{ selected_layer.range }}</small>
     </h2>
-    <div class="small text-secondary mt-1" id="iceberg-layer-meta">
+    <div class="small text-secondary mt-1" id="iceberg-layer-meta" aria-live="polite">
       本层共 {{ total | amount }} 部（当前筛选全层共 {{ total_all | amount }} 部） · 第 {{ page }}/{{ pages }} 页
     </div>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span id="iceberg-message" role="status" class="small text-secondary"></span>
+    <button type="button" class="btn btn-sm btn-outline-abyss" id="iceberg-retry" hidden>重试</button>
   </div>
   <div id="iceberg-pager" class="d-flex align-items-center">
     {% if page > 1 %}

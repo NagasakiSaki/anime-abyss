@@ -408,34 +408,50 @@
     const sourceEl = document.getElementById("iceberg-source");
     const genreEl = document.getElementById("iceberg-genre");
     const sortEl = document.getElementById("iceberg-sort");
+    const message = document.getElementById("iceberg-message");
+    const retry = document.getElementById("iceberg-retry");
+    const fields = {region:regionEl, platform:platformEl, source:sourceEl, genre:genreEl, sort:sortEl};
+    const readFields = () => Object.fromEntries(Object.entries(fields).map(([key, el]) => [key, el.value]));
+    function restore(filters) {
+      for (const [key, el] of Object.entries(fields)) el.value = filters[key];
+    }
     let currentTier = Number(stage.dataset.selectedTier || 0);
+    let applied = readFields();
+    let pending = null;
+    let failed = null;
 
     function setActiveTierUI(tier) {
+      stage.dataset.selectedTier = tier;
       document.querySelectorAll(".depth-rail").forEach((rail) => {
         const active = Number(rail.dataset.tier) === tier;
         rail.classList.toggle("is-active", active);
-        rail.setAttribute("aria-pressed", active ? "true" : "false");
+        rail.setAttribute("aria-pressed", String(active));
       });
     }
 
-    async function loadTier(tier, page) {
-      currentTier = tier;
-      const params = new URLSearchParams();
-      params.set("tier", String(tier));
-      if (regionEl && regionEl.value) params.set("region", regionEl.value);
-      if (platformEl && platformEl.value) params.set("platform", platformEl.value);
-      if (sourceEl && sourceEl.value) params.set("source", sourceEl.value);
-      if (genreEl && genreEl.value) params.set("genre", genreEl.value);
-      if (sortEl && sortEl.value) params.set("sort", sortEl.value);
-      params.set("page", String(page || 1));
-
-      setActiveTierUI(tier);
-
+    async function loadTier(tier, page, filters = readFields()) {
+      pending?.controller.abort();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      pending = { controller, tier };
+      failed = null;
+      const params = new URLSearchParams({tier, page});
+      for (const [key, value] of Object.entries(filters)) {
+        if (value) params.set(key, value);
+      }
+      restore(filters);
+      message.textContent = "正在更新作品…";
+      retry.hidden = true;
+      grid.setAttribute("aria-busy", "true");
+      pager.inert = true;
       try {
-        const res = await fetch("/api/iceberg?" + params.toString());
-        if (!res.ok) return;
+        const res = await fetch("/api/iceberg?" + params, {signal:controller.signal});
+        if (!res.ok) throw new Error("Loading tier failed");
         const data = await res.json();
-        window.history.replaceState(null, "", "/iceberg?" + params.toString());
+        if (pending?.controller !== controller) return;
+        if (!Array.isArray(data.items) || !Array.isArray(data.layers) || !data.selected_layer) {
+          throw new Error("Incomplete tier data");
+        }
 
         data.layers.forEach((l) => {
           const countEl = document.getElementById("rail-tier-count-" + l.tier);
@@ -488,22 +504,47 @@
             <span class="text-secondary small mx-2">${data.page} / ${data.pages}</span>
             <button type="button" class="btn btn-sm btn-outline-abyss" ${nextDisabled} data-go-page="${data.page + 1}">下一页</button>
           `;
-          pager.querySelectorAll("button[data-go-page]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const p = Number(btn.dataset.goPage);
-              if (p >= 1 && p <= data.pages) loadTier(currentTier, p);
-            });
-          });
         }
-      } catch (_) {}
+        // Commit the controls and the URL together with the new result.
+        currentTier = data.selected_tier;
+        applied = filters;
+        setActiveTierUI(currentTier);
+        params.set("page", data.page);
+        window.history.replaceState(null, "", "/iceberg?" + params);
+        message.textContent = "";
+      } catch {
+        if (pending?.controller !== controller) return;
+        restore(applied);
+        failed = { tier, page, filters };
+        message.textContent = "暂时无法更新，已保留上次的筛选和结果。";
+        retry.hidden = false;
+      } finally {
+        clearTimeout(timer);
+        if (pending?.controller === controller) {
+          pending = null;
+          grid.removeAttribute("aria-busy");
+          pager.inert = false;
+        }
+      }
     }
+
+    retry.addEventListener("click", () => {
+      if (failed) loadTier(failed.tier, failed.page, failed.filters);
+    });
+    pager.addEventListener("click", event => {
+      const el = event.target.closest("a,button[data-go-page]");
+      if (!el || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      const page = el.dataset.goPage || new URL(el.href).searchParams.get("page");
+      loadTier(currentTier, Number(page));
+    });
 
     document.querySelectorAll(".depth-rail").forEach((rail) => {
       rail.addEventListener("click", () => loadTier(Number(rail.dataset.tier), 1));
     });
 
     [regionEl, platformEl, sourceEl, genreEl, sortEl].forEach((el) => {
-      if (el) el.addEventListener("change", () => loadTier(currentTier, 1));
+      if (el) el.addEventListener("change", () => loadTier(pending?.tier ?? currentTier, 1));
     });
   }
 

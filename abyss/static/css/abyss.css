@@ -262,3 +262,6 @@ body:not(.motion-paused) #abyss-motion-toggle .lucide-play,.motion-paused #abyss
 }
 @media(max-width:362px){.abyss-brand span{display:none}}
 @media(forced-colors:active){.abyss-card,.btn,.depth-rail,.tier-badge{border:1px solid CanvasText}}
+#iceberg-grid{transition:opacity .18s}
+#iceberg-grid[aria-busy=true]{opacity:.6}
+#iceberg-pager[inert]{opacity:.55}

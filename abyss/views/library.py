@@ -1,10 +1,11 @@
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from ..domain import STATUSES
 from ..services.library import (
-    add_wish, advance_episode, delete_entry, library_csv, list_user_entries, upsert_entry,
+    add_wish, advance_episode, delete_entry, entry_progress, library_csv, list_user_entries, upsert_entry,
 )
 from ..services.profile import build_profile_report
 from ..services.recommender import recommend_for_user
@@ -19,6 +20,23 @@ def _safe_redirect(default_endpoint):
         if not parts.netloc and not parts.scheme:
             return target
     return url_for(default_endpoint)
+
+
+def _entry_response(message, category, anime_id=None):
+    """Keep the original POST/redirect flow for regular browser forms."""
+    if request.accept_mimetypes.best != "application/json":
+        flash(message, category)
+        return redirect(_safe_redirect("library.my_library"))
+    if category == "error":
+        return jsonify(message=message), 409
+    progress = entry_progress(current_user.id, anime_id)
+    if progress is None:
+        return jsonify(message="记录已变化，请刷新查看最新片单。"), 409
+    status, watched, total = progress
+    return jsonify(
+        message=message, status=status, label=STATUSES[status], watched=watched, total=total,
+        entry_url=url_for("library.my_library", _anchor=f"entry-{anime_id}"),
+    )
 
 
 @bp.get("/library")
@@ -39,8 +57,7 @@ def save_entry():
     score = request.form.get("score", "").strip()
     notes = request.form.get("notes", "")
     if not anime_raw.isdecimal() or len(anime_raw) > 19:
-        flash("请先从下拉搜索结果中选择一部动画作品。", "error")
-        return redirect(_safe_redirect("library.my_library"))
+        return _entry_response("请先从下拉搜索结果中选择一部动画作品。", "error")
     try:
         anime_id = int(anime_raw)
         _, created = upsert_entry(
@@ -48,10 +65,10 @@ def save_entry():
             watched=request.form.get("watched"), total=request.form.get("total"),
             create_only=request.form.get("create_only") == "1",
         )
-        flash("已添加到个人观影列表。" if created else "观影记录已更新。", "success")
+        message = "已添加到个人观影列表。" if created else "观影记录已更新。"
     except ValueError as err:
-        flash(str(err), "error")
-    return redirect(_safe_redirect("library.my_library"))
+        return _entry_response(str(err), "error")
+    return _entry_response(message, "success", anime_id)
 
 
 @bp.post("/library/entries/<int:anime_id>/delete")
@@ -67,10 +84,10 @@ def remove_entry(anime_id):
 def wish(anime_id):
     try:
         created = add_wish(current_user.id, anime_id)
-        flash("已加入想看。" if created else "作品已在片单中，已保留原记录。", "success" if created else "info")
+        message = "已加入想看。" if created else "作品已在片单中，已保留原记录。"
     except ValueError as err:
-        flash(str(err), "error")
-    return redirect(_safe_redirect("library.my_library"))
+        return _entry_response(str(err), "error")
+    return _entry_response(message, "success" if created else "info", anime_id)
 
 
 @bp.post("/library/entries/<int:anime_id>/advance")
@@ -78,10 +95,10 @@ def wish(anime_id):
 def advance(anime_id):
     try:
         advance_episode(current_user.id, anime_id, request.form.get("previous", type=int))
-        flash("已记录一集。", "success")
+        message = "已记录一集。"
     except ValueError as err:
-        flash(str(err), "error")
-    return redirect(_safe_redirect("library.my_library"))
+        return _entry_response(str(err), "error")
+    return _entry_response(message, "success", anime_id)
 
 
 @bp.get("/library/export.csv")

@@ -95,6 +95,13 @@ def advance_episode(user_id, anime_id, previous):
         raise ValueError("记录已变化或无法继续追番，请刷新后查看。")
 
 
+def entry_progress(user_id, anime_id):
+    return db.session.execute(
+        select(WatchEntry.status, WatchEntry.episodes_watched, WatchEntry.episode_total)
+        .where(WatchEntry.user_id == user_id, WatchEntry.anime_id == anime_id)
+    ).one_or_none()
+
+
 def entry_statuses(user_id, items):
     if not user_id or not items:
         return {}

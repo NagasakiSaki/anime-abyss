@@ -14,21 +14,21 @@
   {% for key, label in [('', '全部')] + statuses.items() | list %}
     <a href="{{ url_for('library.my_library', status=key, sort=sort, keyword=keyword) }}"
        {% if active_status == key %}aria-current="page"{% endif %}>
-      {{ label }}<span>{{ counts[key] if key else total }}</span>
+      {{ label }}<span data-status-count="{{ key }}">{{ counts[key] if key else total }}</span>
     </a>
   {% endfor %}
 </nav>
 
 <details class="abyss-card picker-card p-3 mb-3" {% if not total %}open{% endif %}>
   <summary class="fw-semibold">快速添加观影记录</summary>
-  <form method="post" action="{{ url_for('library.save_entry') }}" class="row g-2 mt-1 align-items-end">
+  <form method="post" action="{{ url_for('library.save_entry') }}" data-quick-action="create" class="row g-2 mt-1 align-items-end">
     <input type="hidden" name="create_only" value="1">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="anime_id" id="quick-add-anime-id" required>
     <input type="hidden" name="next" value="{{ request.full_path }}">
     <div class="col-md-4 position-relative" data-anime-picker="library">
       <label class="form-label" for="quick-add-search">搜索动画 <span id="quick-add-selected" class="text-info ms-1"></span></label>
-      <input id="quick-add-search" type="text" class="form-control form-control-sm" placeholder="输入中文名或原名并从下拉中选择..." autocomplete="off">
+      <input id="quick-add-search" type="text" required aria-describedby="quick-add-error" class="form-control form-control-sm" placeholder="输入片名，按 ↑ ↓ 选择，Enter 确认" autocomplete="off">
       <div class="picker-results d-none"></div>
     </div>
     <div class="col-6 col-md-2">
@@ -53,6 +53,7 @@
     <div class="col-md-1">
       <button type="submit" class="btn btn-sm btn-abyss w-100">保存</button>
     </div>
+    <div id="quick-add-error" class="col-12 text-danger" role="alert" hidden></div>
   </form>
 </details>
 
@@ -75,7 +76,7 @@
       <div class="flex-fill overflow-hidden">
         <a class="poster-title text-truncate" href="{{ url_for('catalog.detail', anime_id=e.anime_id) }}">{{ e.anime.title }}</a>
         <div class="poster-meta text-truncate">
-          {{ statuses[e.status] }} · {{ e.anime.year or '年代未知' }} · 社区 {{ e.anime.score | decimal }} · {{ '我评 %s 分' | format(e.score) if e.score else '未评分' }}
+          <span class="watch-status">{{ statuses[e.status] }}</span> · {{ e.anime.year or '年代未知' }} · 社区 {{ e.anime.score | decimal }} · {{ '我评 %s 分' | format(e.score) if e.score else '未评分' }}
         </div>
         {% if e.notes %}<p class="private-note text-truncate" title="{{ e.notes }}">{{ e.notes }}</p>{% endif %}
       </div>
