@@ -22,18 +22,28 @@ def _safe_redirect(default_endpoint):
     return url_for(default_endpoint)
 
 
-def _entry_response(message, category, anime_id=None):
+def _form_version():
+    # Pre-upgrade browser forms sent a return URL but no version.
+    # Keep the original unversioned API for clients without a return URL.
+    if "next" in request.form and request.form.get("create_only") != "1" and "version" not in request.form:
+        raise ValueError("页面已更新，请刷新后再操作。")
+    return request.form.get("version")
+
+
+def _entry_response(message, category, anime_id=None, progress=None):
     """Keep the original POST/redirect flow for regular browser forms."""
     if request.accept_mimetypes.best != "application/json":
         flash(message, category)
         return redirect(_safe_redirect("library.my_library"))
     if category == "error":
         return jsonify(message=message), 409
-    progress = entry_progress(current_user.id, anime_id)
+    if progress is None:
+        progress = entry_progress(current_user.id, anime_id)
     if progress is None:
         return jsonify(message="记录已变化，请刷新查看最新片单。"), 409
-    status, watched, total = progress
+    status, watched, total, updated_at = progress
     return jsonify(
+        version=updated_at.isoformat(),
         message=message, status=status, label=STATUSES[status], watched=watched, total=total,
         entry_url=url_for("library.my_library", _anchor=f"entry-{anime_id}"),
     )
@@ -63,6 +73,7 @@ def save_entry():
         _, created = upsert_entry(
             current_user.id, anime_id, status, score or None, notes,
             watched=request.form.get("watched"), total=request.form.get("total"),
+            version=_form_version(),
             create_only=request.form.get("create_only") == "1",
         )
         message = "已添加到个人观影列表。" if created else "观影记录已更新。"
@@ -74,7 +85,10 @@ def save_entry():
 @bp.post("/library/entries/<int:anime_id>/delete")
 @login_required
 def remove_entry(anime_id):
-    deleted = delete_entry(current_user.id, anime_id)
+    try:
+        deleted = delete_entry(current_user.id, anime_id, _form_version())
+    except ValueError as err:
+        return _entry_response(str(err), "error")
     flash("观影记录已删除。" if deleted else "未找到该条观影记录。", "success" if deleted else "info")
     return redirect(_safe_redirect("library.my_library"))
 
@@ -94,11 +108,13 @@ def wish(anime_id):
 @login_required
 def advance(anime_id):
     try:
-        advance_episode(current_user.id, anime_id, request.form.get("previous", type=int))
+        progress = advance_episode(
+            current_user.id, anime_id, request.form.get("previous", type=int), _form_version()
+        )
         message = "已记录一集。"
     except ValueError as err:
         return _entry_response(str(err), "error")
-    return _entry_response(message, "success", anime_id)
+    return _entry_response(message, "success", anime_id, progress)
 
 
 @bp.get("/library/export.csv")

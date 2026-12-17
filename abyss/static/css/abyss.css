@@ -191,7 +191,7 @@ body:not(.motion-paused) #abyss-motion-toggle .lucide-play,.motion-paused #abyss
 .anime-card-body{padding:1rem}
 .anime-title{font-weight:700;display:-webkit-box;-webkit-line-clamp:2;overflow:hidden;-webkit-box-orient:vertical}
 .anime-meta{color:var(--muted);font-size:.8rem;margin-top:.35rem}
-[data-page^="accounts."]{width:100%;background:linear-gradient(90deg,#fff5e855,transparent),url("../img/peach-coast.webp") center 25% / cover}
+[data-page^="accounts."]{width:100%;background:var(--cream) url("../img/coast.svg") 70% 45% / cover}
 [data-page^="accounts."] .row{max-width:1260px;width:90%;margin-inline:auto;justify-content:flex-start!important}
 [data-page^="accounts."] .abyss-card{background:#fffef5f0;backdrop-filter:blur(20px);box-shadow:8px 10px 0 #75422b20;border:1.5px solid var(--outline)}
 [data-page^="accounts."] .abyss-card-header h2{font-size:1.35rem}
@@ -243,8 +243,8 @@ body:not(.motion-paused) #abyss-motion-toggle .lucide-play,.motion-paused #abyss
   .anime-cover-overlay{inset:6px}
   .picker-results{min-width:0;width:100%}
   [data-page^="accounts."]{
-    padding:clamp(150px,49vw,270px) 0 1.2rem;
-    background:linear-gradient(transparent 0,transparent min(36vw,205px),var(--cream) min(62vw,327px)),url("../img/peach-coast.webp") 88% top / auto min(61vw,330px) no-repeat
+    padding:clamp(28px,9vw,60px) 0 1.2rem;
+    background-position:83% 42%
   }
   [data-page^="accounts."] .row.py-4{padding-top:0!important;width:98%}
   [data-page^="accounts."] .abyss-card{box-shadow:0 5px var(--custard)}

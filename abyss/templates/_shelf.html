@@ -48,6 +48,11 @@
 {% endmacro %}
 
 {% macro progress_fields(entry) %}
+{% if entry %}
+<input type="hidden" name="version" value="{{ entry.updated_at.isoformat() }}">
+{% else %}
+<input type="hidden" name="create_only" value="1">
+{% endif %}
 <div class="row g-2 mb-2">
   <label class="col-6"><span class="form-label">已看集数</span>
     <input type="number" min="0" max="99999" name="watched" value="{{ entry.episodes_watched if entry else 0 }}" class="form-control form-control-sm">
@@ -55,7 +60,7 @@
   <label class="col-6"><span class="form-label">总集数</span>
     <input type="number" min="1" max="99999" name="total" value="{{ entry.episode_total or '' if entry else '' }}" placeholder="未知可留空" class="form-control form-control-sm">
   </label>
-  <span class="small text-secondary">在看作品达到总集数时会自动标为看过。</span>
+  <span class="small text-secondary">想看请填 0 集。在看达到总集数会自动标为看过。总集数已知时，看过须填满集数。</span>
 </div>
 {% endmacro %}
 
@@ -73,6 +78,7 @@
 <form data-quick-action="advance" data-status="{{ entry.status }}" data-anime-id="{{ entry.anime_id }}" method="post" action="{{ url_for('library.advance', anime_id=entry.anime_id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="next" value="{{ request.full_path }}">
+  <input type="hidden" name="version" value="{{ entry.updated_at.isoformat() }}">
   <input type="hidden" name="previous" value="{{ entry.episodes_watched }}">
   <button type="submit" class="btn btn-sm btn-outline-abyss text-nowrap" aria-label="{{ entry.anime.title }} 记录下一集">
     <i data-lucide="plus"></i>1 集

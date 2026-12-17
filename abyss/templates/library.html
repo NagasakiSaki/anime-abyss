@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="shelf-heading">
-  <h1>我的片单</h1>
+  <h1>我的片单 <small class="text-secondary fs-4">共 {{ total }} 部</small></h1>
   <div class="d-flex gap-2">
     <a class="btn btn-sm btn-outline-abyss" href="{{ url_for('library.export_csv') }}" title="导出当前账户的所有记录，包含私人备注"><i data-lucide="download"></i>全部导出 CSV</a>
     <a class="btn btn-sm btn-abyss" href="{{ url_for('library.profile_report') }}"><i data-lucide="sparkles"></i>偏好与推荐</a>
@@ -68,6 +68,11 @@
   <button class="btn btn-sm btn-outline-abyss" type="submit">筛选</button>
 </form>
 
+{% if keyword or active_status %}
+<p class="small text-secondary" aria-live="polite">当前筛选匹配 <strong id="match-count">{{ entries|length }}</strong> 部 ·
+  <a id="clear-library" href="{{ url_for('library.my_library') }}">清空筛选</a>
+</p>
+{% endif %}
 <section class="watch-list" aria-label="筛选结果">
   {% for e in entries %}
   <article class="watch-row" id="entry-{{ e.anime_id }}">
@@ -119,6 +124,7 @@
           </div>
         </form>
         <form class="col-lg-2" method="post" data-confirm-delete action="{{ url_for('library.remove_entry', anime_id=e.anime_id) }}">
+          <input type="hidden" name="version" value="{{ e.updated_at.isoformat() }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="next" value="{{ request.full_path }}">
           <button class="btn btn-sm btn-outline-danger" type="submit">删除记录</button>

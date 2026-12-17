@@ -41,7 +41,7 @@ else 新归档进入事务发布
   Ctrl -> Anime : 批量更新 reach / cohort_reach / iceberg tier
 
   alt 全流程无异常
-    Ctrl -> Run : 插入 ImportRun(status="published", counts, diagnostics)
+    Ctrl -> Run : 插入 ImportRun(status="published", prior_mean, counts, diagnostics)
     Ctrl -> Anime : COMMIT 事务
     Ctrl --> View : (run_id, changed=True)
     View --> Admin : 闪现「快照已成功发布」并刷新历史列表

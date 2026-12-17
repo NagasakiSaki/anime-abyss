@@ -76,6 +76,11 @@ def create_app(config=None):
     with app.app_context():
         db.create_all()
         with db.engine.begin() as conn:
+            # Preserve legacy archives. Recover C from an untouched, full-precision
+            # Bayesian score before refreshing any individual titles.
+            run_cols = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(import_run)")}
+            if "prior_mean" not in run_cols:
+                conn.exec_driver_sql("ALTER TABLE import_run ADD COLUMN prior_mean REAL")
             columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(watch_entry)")}
             if "episodes_watched" not in columns:
                 conn.exec_driver_sql(
@@ -109,6 +114,30 @@ def create_app(config=None):
                     conn.exec_driver_sql(f"ALTER TABLE anime ADD COLUMN {col_name} {col_type}")
             for index in models.Anime.__table__.indexes:
                 index.create(bind=conn, checkfirst=True)
+
+            from .domain import BAYES_PRIOR_M
+            run_id = conn.exec_driver_sql(
+                "SELECT id FROM import_run WHERE status='published' ORDER BY id DESC LIMIT 1"
+            ).scalar()
+            if run_id and conn.exec_driver_sql(
+                "SELECT prior_mean FROM import_run WHERE id=?", (run_id,)
+            ).scalar() is None:
+                prior = conn.exec_driver_sql(
+                    "SELECT bayes_score + (bayes_score-score)*rating_count/? FROM anime "
+                    "WHERE active=1 AND synced_at IS NULL AND rating_count>0 AND score IS NOT NULL "
+                    "AND bayes_score IS NOT NULL ORDER BY rating_count,id LIMIT 1", (BAYES_PRIOR_M,)
+                ).scalar()
+                if prior is None or not 1 <= prior <= 10:
+                    prior = conn.exec_driver_sql(
+                        "SELECT avg(score) FROM anime WHERE active=1 AND rating_count>0"
+                    ).scalar()
+                if prior is not None:
+                    conn.exec_driver_sql("UPDATE import_run SET prior_mean=? WHERE id=?", (prior, run_id))
+                    conn.exec_driver_sql(
+                        "UPDATE anime SET bayes_score=(rating_count*score+?*?)/(rating_count+?) "
+                        "WHERE active=1 AND synced_at IS NOT NULL AND rating_count>0 AND score IS NOT NULL",
+                        (BAYES_PRIOR_M, prior, BAYES_PRIOR_M),
+                    )
 
     from .views.accounts import bp as accounts
     from .views.catalog import bp as catalog

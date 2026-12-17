@@ -52,7 +52,7 @@ animeabassy/
 │   │   ├── analytics.py       # 首页概览、广度排行、冰山分层、ECharts 图表聚合查询
 │   │   ├── library.py         # 个人观影记录增删改查（严格按 user_id 隔离）
 │   │   ├── profile.py         # 个人偏好统计、雷达图、二次元成分鉴定与模板报告
-│   │   └── recommender.py     # 标签 Jaccard + 口碑加权推荐与冷启动回退
+│   │   └── recommender.py     # 分层候选、TF-IDF 余弦与口碑、广度加权推荐
 │   ├── views/
 │   │   ├── catalog.py         # 访客公共页面与图表数据接口
 │   │   ├── accounts.py        # 登录/注册/登出/账户管理

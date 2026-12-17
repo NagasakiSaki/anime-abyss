@@ -317,6 +317,7 @@ def publish_metrics(connection, candidates, scored_pairs, path, active_ids, beha
                 ),
                 enrich_updates,
             )
+    return prior_mean
 
 
 def import_archive(path, snapshot_date=None, expected_hash=None, force=False):
@@ -419,7 +420,7 @@ def import_archive(path, snapshot_date=None, expected_hash=None, force=False):
             if not seen:
                 raise ArchiveImportError("归档没有可发布的动画作品。")
             write_batch(connection, records, genres)
-            publish_metrics(connection, candidates, scored_pairs, path, seen, behavior_map, craft_map)
+            run["prior_mean"] = publish_metrics(connection, candidates, scored_pairs, path, seen, behavior_map, craft_map)
             # Refresh the planner's tier and vote selectivity after each bulk publish.
             connection.exec_driver_sql("ANALYZE anime")
             result = connection.execute(

@@ -22,7 +22,7 @@ BAYES_PRIOR_M = 100.0
 BAYES_GEM_M = 30.0
 DEFAULT_PRIOR_MEAN = 6.2
 
-DIMENSIONS = ("小众程度", "贝叶斯口碑", "年代沉淀", "争议与两极", "硬核含金量")
+DIMENSIONS = ("小众程度", "贝叶斯口碑", "年代沉淀", "争议与两极", "作品特征深度")
 DEFAULT_WEIGHTS = (35.0, 25.0, 15.0, 10.0, 15.0)
 
 # Curated craft, artistic & core connoisseur tags (Bangumi verified)
@@ -119,7 +119,7 @@ DISCOVERY_PRESETS = {
     },
     "mainstream_flops": {
         "key": "mainstream_flops",
-        "label": "大众粪作",
+        "label": "热门低分",
         "icon": "skull",
         "tone": "rose",
         "default_sort": "score_asc",
@@ -137,7 +137,7 @@ DISCOVERY_PRESETS = {
     },
     "niche_flops": {
         "key": "niche_flops",
-        "label": "小众雷区",
+        "label": "小众低分",
         "icon": "alert-triangle",
         "tone": "amber",
         "default_sort": "score_asc",
@@ -146,7 +146,7 @@ DISCOVERY_PRESETS = {
     },
     "controversial": {
         "key": "controversial",
-        "label": "争议厨战",
+        "label": "评价两极",
         "icon": "flame",
         "tone": "pink",
         "default_sort": "polarization",
@@ -539,15 +539,15 @@ def parse_weights(raw_weights, default=DEFAULT_WEIGHTS):
             value = float(item)
         except (TypeError, ValueError) as exc:
             raise ValueError("权重必须为有限非负数字。") from exc
-        if not isfinite(value) or value < 0 or value > 1000:
-            raise ValueError("权重必须为 0 到 1000 之间的有限非负数字。")
+        if not isfinite(value) or value < 0 or value > 100 or value % 5:
+            raise ValueError("权重必须为 0 到 100 之间的 5 的倍数。")
         parsed.append(value)
     if sum(parsed) <= 0:
         raise ValueError("五项权重不能同时为 0。")
     return tuple(parsed)
 
 
-def index_components(anime, as_of):
+def index_components(anime, as_of, prior_mean=DEFAULT_PRIOR_MEAN, *, cohort=False):
     """v3 5-dimension components: Obscurity, Bayesian Reputation (m=30), Vintage Age, Controversy, Hardcore Quality."""
     age = None
     if anime.year is not None and anime.date and anime.date <= as_of:
@@ -556,7 +556,7 @@ def index_components(anime, as_of):
     # Use mild Bayesian shrinkage (m=30) so genuine niche gems shine while 5-vote outliers cannot cheat
     rating_count = getattr(anime, "rating_count", None)
     if anime.score is not None and rating_count:
-        rep_score = bayesian_score(anime.score, rating_count, prior_mean=DEFAULT_PRIOR_MEAN, prior_m=BAYES_GEM_M)
+        rep_score = bayesian_score(anime.score, rating_count, prior_mean=prior_mean, prior_m=BAYES_GEM_M)
     elif getattr(anime, "bayes_score", None) is not None:
         rep_score = anime.bayes_score
     else:
@@ -581,8 +581,9 @@ def index_components(anime, as_of):
         indep = getattr(anime, "independence_score", None)
         comp_hardcore = hardcore_quality_score(beh, craft, indep)
 
+    reach = anime.cohort_reach if cohort else anime.reach
     return (
-        100.0 - anime.reach if anime.reach is not None else None,
+        100.0 - reach if reach is not None else None,
         comp_reputation,
         min(age, 30) * 100.0 / 30.0 if age is not None else None,
         comp_controversy,
@@ -598,8 +599,8 @@ def weighted_index(components, weights=DEFAULT_WEIGHTS):
                if value is not None)
 
 
-def brahmin_breakdown(anime, as_of, weights=DEFAULT_WEIGHTS):
-    components = index_components(anime, as_of)
+def brahmin_breakdown(anime, as_of, weights=DEFAULT_WEIGHTS, prior_mean=DEFAULT_PRIOR_MEAN, *, cohort=False):
+    components = index_components(anime, as_of, prior_mean, cohort=cohort)
     available_weight = sum(w for v, w in zip(components, weights, strict=True) if v is not None)
     missing_reasons = (
         "无有效受众广度样本",
@@ -614,6 +615,7 @@ def brahmin_breakdown(anime, as_of, weights=DEFAULT_WEIGHTS):
         items.append({
             "name": name,
             "value": round(val, 2) if val is not None else None,
+            "raw_value": val,
             "raw_weight": raw_w,
             "effective_weight": round(eff_w, 1),
             "missing_reason": None if val is not None else reason,
@@ -669,6 +671,24 @@ def bgm_seniority_weight(account_age_years):
     return round(0.50 + 1.50 * min(1.0, log1p(years) / log1p(8.0)), 4)
 
 
+def rater_verdict(n, veterans, newcomers, veteran_mean, newbie_mean):
+    """Descriptive group comparisons only. These cutoffs are not significance tests."""
+    if n < 10:
+        return "样本不足，仅展示统计", "neu", False
+    if n < 30:
+        return "初步观察，样本有限", "neu", False
+    if min(veterans, newcomers) < 5 or veteran_mean is None or newbie_mean is None:
+        return "分组样本不足，暂不比较", "neu", False
+    gap = veteran_mean - newbie_mean
+    if gap >= 0.5:
+        return "注册满三年组均分较高", "pos", True
+    if gap <= -0.5:
+        return "注册满三年组均分较低", "neg", True
+    if min(veteran_mean, newbie_mean) >= 8:
+        return "两组均分均达 8 分", "pos", True
+    return "两组均分差小于 0.5 分", "neu", True
+
+
 def analyze_bgm_rater_sample(comments, now_ts):
     """Analyze sampled public Bangumi commenters by registration seniority and positive/negative split.
 
@@ -686,11 +706,12 @@ def analyze_bgm_rater_sample(comments, now_ts):
         if uid is not None:
             if uid in seen_uids:
                 continue
+        if not isinstance(rate, (int, float)) or not (1 <= rate <= 10) or int(rate) != rate:
+            continue
+        if not isinstance(joined, (int, float)) or not (0 < joined <= now_ts + 86400):
+            continue
+        if uid is not None:
             seen_uids.add(uid)
-        if not isinstance(rate, (int, float)) or not (1 <= int(rate) <= 10):
-            continue
-        if not isinstance(joined, (int, float)) or joined <= 0 or joined > now_ts + 86400:
-            continue
         age_years = max(0.0, (float(now_ts) - float(joined)) / (365.25 * 86400.0))
         w = bgm_seniority_weight(age_years)
         rows.append((int(rate), age_years, w))
@@ -724,24 +745,16 @@ def analyze_bgm_rater_sample(comments, now_ts):
     )
     both_groups_stable = len(pos_rows) >= 5 and len(neg_rows) >= 5
 
-    if veteran_shift >= 0.25 or (both_groups_stable and pos_neg_age_gap >= 1.0):
-        verdict_label, verdict_tone = "老用户力挺", "pos"
-    elif veteran_shift <= -0.25 or (both_groups_stable and pos_neg_age_gap <= -1.0):
-        verdict_label, verdict_tone = "老号差评预警", "neg"
-    elif veteran_mean is not None and veteran_mean >= 8.0 and (not neg_rows or len(pos_rows) >= len(neg_rows) * 3):
-        verdict_label, verdict_tone = "新老一致高口碑", "pos"
-    elif veteran_mean is not None and veteran_mean <= 5.5:
-        verdict_label, verdict_tone = "老用户评价偏低", "neg"
-    else:
-        verdict_label, verdict_tone = "新老评价趋同", "neu"
-
+    verdict_label, verdict_tone, eligible = rater_verdict(
+        n, len(vet_rows), len(new_rows), veteran_mean, newbie_mean
+    )
     confidence = n / (n + 25.0)
     shift_term = max(-1.0, min(1.0, veteran_shift / 0.8))
     if pos_neg_age_gap is not None and both_groups_stable:
         gap_term = max(-1.0, min(1.0, pos_neg_age_gap / 3.0))
     else:
         gap_term = max(-1.0, min(1.0, (weighted_mean - 6.5) / 2.5))
-    brahmin_delta = round(8.0 * confidence * (0.60 * shift_term + 0.40 * gap_term), 2)
+    brahmin_delta = round(8.0 * confidence * (0.60 * shift_term + 0.40 * gap_term), 2) if eligible else 0.0
 
     return {
         "sample_size": n,
@@ -786,6 +799,10 @@ class WatchProgress:
         return cls(seen, limit)
 
     def status_after_save(self, status):
+        if status == "wish" and self.watched:
+            raise ValueError("想看的已看集数应为 0，已开始观看请改为在看。")
+        if status == "done" and self.total is not None and self.watched != self.total:
+            raise ValueError("标记看过时，已看集数应等于总集数。")
         if status == "doing" and self.watched == self.total:
             return "done"
         return status

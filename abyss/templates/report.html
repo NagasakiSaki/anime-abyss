@@ -13,7 +13,7 @@
 
 {% if report.empty %}
   <div class="abyss-card p-5 text-center mb-4">
-    <h2 class="h3 text-light mb-2">暂无「看过」作品，暂无法绘制个人审美雷达图</h2>
+    <h2 class="h3 text-light mb-2">暂无「看过」作品，暂无法绘制个人观影偏好雷达图</h2>
     <p class="text-secondary mb-3">你当前列表共有 {{ report.total_entries }} 条记录，请先将至少 1 部作品标记为「看过」，即可立即解锁个人婆罗门指数与二次元成分鉴定。</p>
     <div class="d-flex justify-content-center gap-2">
       <a href="{{ url_for('library.my_library') }}" class="btn btn-abyss">前往个人空间标记</a>
@@ -59,16 +59,16 @@
     </div>
     <div class="col-6 col-lg-3">
       <div class="abyss-kpi">
-        <div class="abyss-kpi-label">社区契合度 (Affinity)</div>
+        <div class="abyss-kpi-label">社区评分相关性（r）</div>
         <div class="abyss-kpi-value text-info">{{ report.affinity_r if report.affinity_r is not none else '—' }}</div>
         <div class="abyss-kpi-sub">{{ report.affinity_label }}</div>
       </div>
     </div>
     <div class="col-6 col-lg-3">
       <div class="abyss-kpi">
-        <div class="abyss-kpi-label">小众探索比例</div>
-        <div class="abyss-kpi-value text-purple">{{ report.niche_pct }}%</div>
-        <div class="abyss-kpi-sub">深度/深渊占比 {{ report.abyss_pct }}% · 重心 {{ report.top_decade }}</div>
+        <div class="abyss-kpi-label">小众探索比例（广度低于 85）</div>
+        <div class="abyss-kpi-value text-purple">{{ report.niche_pct ~ '%' if report.reach_n else '暂无样本' }}</div>
+        <div class="abyss-kpi-sub">{% if report.reach_n %}按 {{ report.reach_n }} 部有广度作品统计，深度及深渊占 {{ report.abyss_pct }}%{% else %}缺少有效广度{% endif %} · 重心 {{ report.top_decade }}</div>
       </div>
     </div>
   </div>
@@ -77,7 +77,7 @@
     <div class="col-lg-6">
       <div class="abyss-card h-100">
         <div class="abyss-card-header">
-          <h2 class="h4 m-0 text-light">个人审美五维雷达图</h2>
+          <h2 class="h4 m-0 text-light">个人观影偏好雷达图</h2>
           <span class="small text-secondary">0–100 可解释量纲</span>
         </div>
         <div class="abyss-card-body">
@@ -201,7 +201,10 @@
           {{ poster(rec.anime, {}) }}
           <div class="small text-secondary mt-1 text-truncate">
             {{ '口碑指数' if recommendations.mode == 'cold_start' else '匹配度' }} {{ rec.rec_score }}
-            {% for g in rec.matched_genres[:2] %} · {{ g }}{% endfor %}
+          </div>
+          <div class="small text-secondary">
+            {% if rec.similarity is not none %}题材相似度 {{ rec.similarity }}% · {{ rec.matched_genres|join('、') }} · {{ rec.tier_label }}
+            {% else %}至少 20 人评分 · {{ rec.tier_label }}{% endif %}
           </div>
         </div>
       {% else %}

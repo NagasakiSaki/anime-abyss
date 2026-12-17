@@ -74,6 +74,7 @@ entity "import_run\n(快照发布审计)" as import_run {
   --
   * filename : VARCHAR(250)
   * snapshot_date : DATE
+  prior_mean : REAL
   * sha256 : VARCHAR(64) <<INDEX>>
   * status : VARCHAR(12)
   * rows_read : INTEGER
@@ -83,7 +84,7 @@ entity "import_run\n(快照发布审计)" as import_run {
   * imported_at : DATETIME
 }
 
-entity "anime_rater_insight\n(稀疏缓存: 评分用户资历透视, 7天TTL)" as rater_insight {
+entity "anime_rater_insight\n(稀疏缓存: 公开评论注册年限分析, 7天TTL)" as rater_insight {
   * anime_id : INTEGER <<PK, FK>>
   --
   * sample_size : INTEGER

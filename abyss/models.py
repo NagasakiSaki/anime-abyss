@@ -106,6 +106,7 @@ class WatchEntry(db.Model):
     notes = db.Column(db.String(1000), nullable=False, default="")
     updated_at = db.Column(db.DateTime, nullable=False, default=now_utc)
     anime = db.relationship("Anime", lazy="joined")
+    __mapper_args__ = {"version_id_col": updated_at, "version_id_generator": False}
 
     __table_args__ = (
         UniqueConstraint("user_id", "anime_id"),
@@ -150,6 +151,7 @@ class ImportRun(db.Model):
     rows_read = db.Column(db.Integer, nullable=False, default=0)
     anime_count = db.Column(db.Integer, nullable=False, default=0)
     skipped = db.Column(db.Integer, nullable=False, default=0)
+    prior_mean = db.Column(db.Float)
     diagnostics = db.Column(db.JSON, nullable=False, default=list)
     imported_at = db.Column(db.DateTime, nullable=False, default=now_utc)
 
@@ -157,6 +159,6 @@ class ImportRun(db.Model):
 def latest_import():
     return db.session.scalar(
         db.select(ImportRun).where(ImportRun.status == "published")
-        .order_by(ImportRun.snapshot_date.desc(), ImportRun.id.desc()).limit(1)
+        .order_by(ImportRun.id.desc()).limit(1)
     )
 

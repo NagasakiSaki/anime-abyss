@@ -89,7 +89,7 @@
             {% for item in items %}<td><span class="tier-badge tier-{{ item.anime.tier if item.anime.tier is not none else 'none' }}">{{ item.tier_label }}</span></td>{% endfor %}
           </tr>
           <tr>
-            <td class="text-secondary">全站受众广度</td>
+            <td class="text-secondary">全库受众广度</td>
             {% for item in items %}<td class="text-info fw-semibold">{{ item.anime.reach | decimal(2) }}</td>{% endfor %}
           </tr>
           <tr>
@@ -109,7 +109,7 @@
             {% for item in items %}<td>{{ item.anime.dispersion | decimal(3) if item.anime.dispersion is not none else '样本不足' }}</td>{% endfor %}
           </tr>
           <tr>
-            <td class="text-secondary">婆罗门指数（默认权重）</td>
+            <td class="text-secondary">婆罗门指数（{{ "默认" if weights == default_weights else "自定义" }}权重）</td>
             {% for item in items %}<td class="text-purple fw-semibold">{{ item.breakdown.score | decimal(2) }}</td>{% endfor %}
           </tr>
         </tbody>

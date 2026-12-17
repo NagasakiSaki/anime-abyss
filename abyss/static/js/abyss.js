@@ -325,7 +325,7 @@
             },
             series: [
               {
-                name: "个人审美维度",
+                name: "个人观影偏好",
                 type: "radar",
                 data: [
                   {
@@ -341,7 +341,7 @@
           });
         }
       } else {
-        radarEl.innerHTML = `<div class="h-100 d-flex align-items-center justify-content-center text-secondary small text-center px-3">当前有效审美维度不足 3 项，请标记更多带评分和发行日期的已看作品以绘制雷达图。</div>`;
+        radarEl.innerHTML = `<div class="h-100 d-flex align-items-center justify-content-center text-secondary small text-center px-3">当前有效偏好维度不足 3 项，请标记更多带评分和发行日期的已看作品以绘制雷达图。</div>`;
       }
     }
 
@@ -564,7 +564,7 @@
           if (out) out.textContent = v.toFixed(0);
         });
         if (errBox) errBox.classList.toggle("d-none", sum > 0);
-        if (previewBox && sum > 0) {
+        if (previewBox) {
           const vals = sliders.map((s) => (s.dataset.compVal === "" || s.dataset.compVal === undefined ? null : Number(s.dataset.compVal)));
           const weights = sliders.map((s) => Number(s.value || 0));
           let availW = 0;
@@ -583,10 +583,23 @@
             }
           });
           previewBox.textContent = availW > 0 ? (acc / availW).toFixed(2) : "—";
+          const adjusted = card?.querySelector("[data-adjusted-delta]");
+          if (adjusted) {
+            const revised = Number(previewBox.textContent) + Number(adjusted.dataset.adjustedDelta);
+            adjusted.textContent = availW > 0 ? Math.max(0, Math.min(100, revised)).toFixed(2) : "—";
+          }
         }
       }
 
-      sliders.forEach((s) => s.addEventListener("input", sync));
+      sliders.forEach((s) => s.addEventListener("input", () => {
+        sync();
+        if (!sliders.some(input => Number(input.value) > 0)) return;
+        for (const link of document.querySelectorAll("[data-keep-weights]")) {
+          const target = new URL(link.href);
+          for (const input of sliders) target.searchParams.set(input.name, input.value);
+          link.href = target.href;
+        }
+      }));
       form.addEventListener("submit", (e) => {
         const sum = sliders.reduce((a, s) => a + Number(s.value || 0), 0);
         if (sum <= 0) {

@@ -16,7 +16,7 @@
   ];
   const points = new Float32Array((seeds.length + maxBurst) * 4);
 
-  // One point per bubble. Reconstruct the hemisphere normal per fragment.
+  // Soft flecks of light follow the existing pointer and drift animation.
   const vertex = `
     attribute vec4 bubble;
     varying mediump float fade;
@@ -32,16 +32,8 @@
       vec2 p = gl_PointCoord * 2. - 1.;
       float d = dot(p,p);
       if(d >= 1.) discard;
-      vec3 n = vec3(p, sqrt(1.-d));
-      float fresnel = pow(1.-n.z, 2.);
-      vec3 tint = .77 + .22*cos(7.*n.z + p.y*3. + vec3(0.,2.,4.));
-      float rim = smoothstep(.79,.93,d);
-      float glint = pow(max(0.,dot(n,normalize(vec3(-.52,-.64,.54)))),45.);
-      float arc = smoothstep(.55,.92,p.y) * (1.-smoothstep(.67,.9,d));
-      float light = clamp(.86*rim + 2.*glint + arc, 0., 1.);
-      vec3 rgb = mix(tint,vec3(1.),light);
-      float a = (.08 + .62*fresnel + light) * (1.-smoothstep(.91,1.,d));
-      gl_FragColor = vec4(rgb, min(1.,a)*fade);
+      float glow = 1. - smoothstep(0., 1., d);
+      gl_FragColor = vec4(1., .99, .93, .42 * glow * fade);
     }`;
 
   function init() {

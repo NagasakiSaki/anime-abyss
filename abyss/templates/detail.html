@@ -62,7 +62,7 @@
           <span>前往 Bangumi 详情页</span>
         </a>
         {{ compare_button(anime) }}
-        <form method="post" action="{{ url_for('catalog.refresh_anime', anime_id=anime.id) }}" class="m-0">
+        <form method="post" action="{{ url_for('catalog.refresh_anime', anime_id=anime.id, mode="cohort" if cohort else none, **weight_params) }}" class="m-0">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-sm btn-outline-abyss">同步实时数据</button>
         </form>
@@ -74,9 +74,9 @@
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg-3">
     <div class="abyss-kpi">
-      <div class="abyss-kpi-label">受众广度百分位</div>
-      <div class="abyss-kpi-value text-info">{{ anime.reach | decimal(1) }}</div>
-      <div class="abyss-kpi-sub">{% if anime.cohort_reach is not none %}同类同年代 {{ anime.cohort_reach | decimal(1) }}{% else %}小众度 {{ (100 - anime.reach) | decimal(1) if anime.reach is not none else '—' }}{% endif %}</div>
+      <div class="abyss-kpi-label">{{ "同类同年代" if cohort else "全库" }}广度百分位</div>
+      <div class="abyss-kpi-value text-info">{{ (anime.cohort_reach if cohort else anime.reach) | decimal(1) }}</div>
+      <div class="abyss-kpi-sub">{% if cohort %}全库 {{ anime.reach | decimal(1) }}{% elif anime.cohort_reach is not none %}同类同年代 {{ anime.cohort_reach | decimal(1) }}{% else %}小众度 {{ (100 - anime.reach) | decimal(1) if anime.reach is not none else '—' }}{% endif %}</div>
     </div>
   </div>
   <div class="col-6 col-lg-3">
@@ -95,7 +95,7 @@
   </div>
   <div class="col-6 col-lg-3">
     <div class="abyss-kpi">
-      <div class="abyss-kpi-label">完播率 / 弃番率</div>
+      <div class="abyss-kpi-label">完成率 / 弃番率</div>
       <div class="abyss-kpi-value">{{ completion_pct ~ '%' if completion_pct is not none else '—' }}</div>
       <div class="abyss-kpi-sub">弃番 {{ drop_pct ~ '%' if drop_pct is not none else '—' }} · 收藏 {{ anime.collection_count | amount }}</div>
     </div>
@@ -117,19 +117,19 @@
     <div class="abyss-card mb-4">
       <div class="abyss-card-header">
         <div>
-          <h2 class="h4 m-0 text-light">Bangumi 评分用户资历透视（好评 vs 差评）</h2>
+          <h2 class="h4 m-0 text-light">公开评论用户注册年限分析</h2>
           <div class="small text-secondary">
             {% if rater_insight %}
-              抽样 {{ rater_insight.sample_size }} 位公开评分用户（共 {{ rater_insight.total_comments | amount }} 条评论） · 更新 {{ rater_insight.fetched_at }}（7天缓存）
+              抽样 {{ rater_insight.sample_size }} 位有评分的公开评论用户（共 {{ rater_insight.total_comments | amount }} 条评论） · 更新 {{ rater_insight.fetched_at }}（7天缓存）
             {% else %}
-              按需抽样近期与历史公开评分用户的注册年限，区分好评（8–10）与差评（1–5）受众资历
+              基于公开评论样本，不代表全部观众。注册年限不能衡量鉴赏能力。
             {% endif %}
           </div>
         </div>
-        <form method="post" action="{{ url_for('catalog.analyze_raters', anime_id=anime.id) }}" class="m-0">
+        <form method="post" action="{{ url_for('catalog.analyze_raters', anime_id=anime.id, mode="cohort" if cohort else none, **weight_params) }}" class="m-0">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-sm {% if rater_insight %}btn-outline-abyss{% else %}btn-abyss{% endif %}">
-            {{ '重新抽样' if rater_insight else '透视评分用户资历' }}
+            {{ '重新抽样' if rater_insight else '抽样分析' }}
           </button>
         </form>
       </div>
@@ -139,32 +139,33 @@
             <span class="badge {% if rater_insight.verdict_tone == 'pos' %}bg-green-lt{% elif rater_insight.verdict_tone == 'neg' %}bg-red-lt{% else %}bg-azure-lt{% endif %} py-2 px-3">
               {{ rater_insight.verdict_label }}
             </span>
+            <span class="small text-secondary">仅代表公开评论样本。至少 30 人，且注册满 3 年和不足 1 年两组各至少 5 人才比较。</span>
             <span class="small text-secondary">
-              资历偏移 <strong class="{% if rater_insight.veteran_shift > 0 %}text-success{% elif rater_insight.veteran_shift < 0 %}text-danger{% else %}text-light{% endif %}">{{ '+' if rater_insight.veteran_shift > 0 else '' }}{{ rater_insight.veteran_shift | decimal(2) }}</strong>
-              · 婆罗门参考修正 <strong class="{% if rater_insight.brahmin_delta > 0 %}text-success{% elif rater_insight.brahmin_delta < 0 %}text-danger{% else %}text-light{% endif %}">{{ '+' if rater_insight.brahmin_delta > 0 else '' }}{{ rater_insight.brahmin_delta | decimal(2) }}</strong>
+              加权均分变化 <strong class="{% if rater_insight.veteran_shift > 0 %}text-success{% elif rater_insight.veteran_shift < 0 %}text-danger{% else %}text-light{% endif %}">{{ '+' if rater_insight.veteran_shift > 0 else '' }}{{ rater_insight.veteran_shift | decimal(2) }}</strong>
+              {% if rater_insight.eligible %}· 婆罗门参考修正 <strong class="{% if rater_insight.brahmin_delta > 0 %}text-success{% elif rater_insight.brahmin_delta < 0 %}text-danger{% else %}text-light{% endif %}">{{ '+' if rater_insight.brahmin_delta > 0 else '' }}{{ rater_insight.brahmin_delta | decimal(2) }}</strong>{% else %}· 不修正指数{% endif %}
             </span>
           </div>
 
           <div class="row g-2 text-center mb-3 small">
             <div class="col-4">
               <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
-                <div class="text-secondary" style="font-size:0.74rem;">资历加权均分</div>
+                <div class="text-secondary" style="font-size:0.74rem;">注册年限加权均分</div>
                 <div class="fs-4 fw-bold text-warning">{{ rater_insight.weighted_mean | decimal(2) }}</div>
                 <div class="text-secondary" style="font-size:0.72rem;">抽样原始 {{ rater_insight.raw_mean | decimal(2) }}</div>
               </div>
             </div>
             <div class="col-4">
               <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
-                <div class="text-secondary" style="font-size:0.74rem;">老号均分（≥3年）</div>
+                <div class="text-secondary" style="font-size:0.74rem;">注册满 3 年组均分</div>
                 <div class="fs-4 fw-bold text-info">{{ rater_insight.veteran_mean | decimal(2) if rater_insight.veteran_mean is not none else '—' }}</div>
-                <div class="text-secondary" style="font-size:0.72rem;">{{ rater_insight.veteran_count }} 位老用户</div>
+                <div class="text-secondary" style="font-size:0.72rem;">{{ rater_insight.veteran_count }} 人</div>
               </div>
             </div>
             <div class="col-4">
               <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
-                <div class="text-secondary" style="font-size:0.74rem;">新号均分（&lt;1年）</div>
+                <div class="text-secondary" style="font-size:0.74rem;">注册不足 1 年组均分</div>
                 <div class="fs-4 fw-bold text-purple">{{ rater_insight.newbie_mean | decimal(2) if rater_insight.newbie_mean is not none else '—' }}</div>
-                <div class="text-secondary" style="font-size:0.72rem;">{{ rater_insight.newbie_count }} 位新用户</div>
+                <div class="text-secondary" style="font-size:0.72rem;">{{ rater_insight.newbie_count }} 人</div>
               </div>
             </div>
           </div>
@@ -178,7 +179,7 @@
                 </div>
                 <div class="text-secondary" style="font-size:0.76rem;">
                   平均注册 <strong class="text-light">{{ rater_insight.pos_avg_years | decimal(1) ~ ' 年' if rater_insight.pos_avg_years is not none else '—' }}</strong>
-                  · 老号占比 <strong class="text-success">{{ rater_insight.pos_veteran_pct | decimal(1) ~ '%' if rater_insight.pos_veteran_pct is not none else '—' }}</strong>
+                  · 注册满 3 年占比 <strong class="text-success">{{ rater_insight.pos_veteran_pct | decimal(1) ~ '%' if rater_insight.pos_veteran_pct is not none else '—' }}</strong>
                 </div>
               </div>
             </div>
@@ -190,19 +191,19 @@
                 </div>
                 <div class="text-secondary" style="font-size:0.76rem;">
                   平均注册 <strong class="text-light">{{ rater_insight.neg_avg_years | decimal(1) ~ ' 年' if rater_insight.neg_avg_years is not none else '—' }}</strong>
-                  · 老号占比 <strong class="text-danger">{{ rater_insight.neg_veteran_pct | decimal(1) ~ '%' if rater_insight.neg_veteran_pct is not none else '—' }}</strong>
+                  · 注册满 3 年占比 <strong class="text-danger">{{ rater_insight.neg_veteran_pct | decimal(1) ~ '%' if rater_insight.neg_veteran_pct is not none else '—' }}</strong>
                 </div>
               </div>
             </div>
           </div>
-          {% if rater_insight.pos_neg_age_gap is not none %}
+          {% if rater_insight.eligible and rater_insight.pos_count >= 5 and rater_insight.neg_count >= 5 and rater_insight.pos_neg_age_gap is not none %}
             <div class="small text-secondary mt-2">
-              好评与差评注册年数剪刀差：<strong class="text-light">{{ '+' if rater_insight.pos_neg_age_gap > 0 else '' }}{{ rater_insight.pos_neg_age_gap | decimal(2) }} 年</strong>（正值表示给好评的用户比给差评的更资深，负值则相反）。
+              好评组与差评组平均注册年限之差：<strong class="text-light">{{ '+' if rater_insight.pos_neg_age_gap > 0 else '' }}{{ rater_insight.pos_neg_age_gap | decimal(2) }} 年</strong>（正值表示好评组的平均注册时间更长，负值则相反）。
             </div>
           {% endif %}
         {% else %}
           <p class="text-secondary small mb-0">
-            点击右上角「透视评分用户资历」，仅发 1–2 次轻量官方接口请求抽样约 100 位 Bangumi 评分用户的注册时间（<code>joinedAt</code>），即时对比老号/新号评分差异与好评/差评人群资历，结果本地缓存 7 天。
+            点击「抽样分析」后读取最多 100 条公开评论，仅统计有评分和注册时间的样本，汇总结果缓存 7 天。
           </p>
         {% endif %}
       </div>
@@ -225,6 +226,11 @@
             </div>
           {% endfor %}
         </div>
+        <p class="small text-secondary mt-2">
+          {% if anime.reach is not none %}当前基准有 {{ (anime.cohort_n if cohort else anime.reach_n) | amount }} 部可比动画。广度取收藏数与评分人数的对数加权百分位，同值按中间名次计算，反映社区互动规模，不代表实际播放人数。{% endif %}
+          {% if (anime.rating_count or 0) < 20 %}评分不足 20 人，口碑仅供参考。{% endif %}
+          完成率按看过人数占看过、搁置与弃坑总人数的比例估算。弃番率另将正在观看的人数计入分母。
+        </p>
         {% if cohort_note %}
           <div class="small text-secondary mt-3">{{ cohort_note }}</div>
         {% endif %}
@@ -311,7 +317,7 @@
           <form method="post" action="{{ url_for('library.save_entry') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="anime_id" value="{{ anime.id }}">
-            <input type="hidden" name="next" value="{{ request.path }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
             <div class="row g-2 mb-3">
               <div class="col-6">
                 <label class="form-label" for="entry-status">状态</label>
@@ -339,8 +345,9 @@
           </form>
           {% if entry %}
             <form method="post" action="{{ url_for('library.remove_entry', anime_id=anime.id) }}" data-confirm-delete class="mt-2">
+              <input type="hidden" name="version" value="{{ entry.updated_at.isoformat() }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="next" value="{{ request.path }}">
+              <input type="hidden" name="next" value="{{ request.full_path }}">
               <button type="submit" class="btn btn-outline-danger btn-sm w-100">从列表移除</button>
             </form>
           {% endif %}
@@ -355,14 +362,14 @@
       <div class="abyss-card-header">
         <div>
           <h2 class="h4 m-0 text-light">婆罗门指数（v3 五维模型）</h2>
-          <div class="text-secondary small">小众 × 贝叶斯口碑 × 年代 × 两极争议 × 硬核含金量</div>
+          <div class="text-secondary small">按小众程度、贝叶斯口碑、年代、评价分化和作品特征深度加权。仅供趣味探索，不评价作品质量或观众审美。</div>
         </div>
         <div class="display-6 fw-bold text-purple" data-live-brahmin>{{ breakdown.score | decimal(2) }}</div>
       </div>
       {% if rater_insight and adjusted_brahmin is not none %}
         <div class="px-3 py-2 border-bottom small d-flex justify-content-between align-items-center" style="border-color: var(--abyss-border) !important; background: rgba(34, 211, 238, 0.06);">
-          <span class="text-secondary">含 Bangumi 评分者资历修正后参考值</span>
-          <strong class="text-info">{{ adjusted_brahmin | decimal(2) }} <span class="fw-normal text-secondary">({{ '+' if rater_insight.brahmin_delta > 0 else '' }}{{ rater_insight.brahmin_delta | decimal(2) }})</span></strong>
+          <span class="text-secondary">按评论样本调整的参考值</span>
+          <strong class="text-info"><span data-adjusted-delta="{{ rater_insight.brahmin_delta }}">{{ adjusted_brahmin | decimal(2) }}</span> <span class="fw-normal text-secondary">({{ '+' if rater_insight.brahmin_delta > 0 else '' }}{{ rater_insight.brahmin_delta | decimal(2) }})</span></strong>
         </div>
       {% endif %}
       <div class="abyss-card-body">
@@ -373,19 +380,19 @@
         <div class="row g-2 text-center mb-3 small">
           <div class="col-4">
             <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
-              <div class="text-secondary" style="font-size:0.72rem;">行为含金量</div>
+              <div class="text-secondary" style="font-size:0.72rem;">观众参与表现</div>
               <div class="fw-bold text-info">{{ hc.behavior_score | decimal(1) if hc.behavior_score is not none else '—' }}</div>
             </div>
           </div>
           <div class="col-4">
             <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
-              <div class="text-secondary" style="font-size:0.72rem;">鉴赏标签浓度</div>
+              <div class="text-secondary" style="font-size:0.72rem;">创作标签占比</div>
               <div class="fw-bold text-warning">{{ hc.craft_score | decimal(1) if hc.craft_score is not none else '—' }}</div>
             </div>
           </div>
           <div class="col-4">
             <div class="p-2 rounded border" style="border-color: var(--abyss-border) !important; background: var(--cream);">
-              <div class="text-secondary" style="font-size:0.72rem;">独立与作者性</div>
+              <div class="text-secondary" style="font-size:0.72rem;">系列关联与主创</div>
               <div class="fw-bold text-purple">{{ hc.independence_score | decimal(1) if hc.independence_score is not none else '—' }}</div>
             </div>
           </div>
@@ -396,6 +403,7 @@
             <span class="small text-secondary fw-normal">拖动实时生效</span>
           </summary>
           <form method="get" action="{{ url_for('catalog.detail', anime_id=anime.id) }}" data-weight-form>
+            {% if cohort %}<input type="hidden" name="mode" value="cohort">{% endif %}
             {% set w_names = ['w_obscurity', 'w_score', 'w_age', 'w_dispersion', 'w_hardcore'] %}
             {% for comp in breakdown.components %}
               <div class="mb-3">
@@ -412,13 +420,13 @@
                 <input type="range" class="form-range" min="0" max="100" step="5"
                        name="{{ w_names[loop.index0] }}"
                        value="{{ comp.raw_weight | int }}"
-                       data-comp-val="{{ '' if comp.value is none else comp.value }}">
+                       data-comp-val="{{ '' if comp.value is none else comp.raw_value }}">
               </div>
             {% endfor %}
             <div class="alert alert-danger small py-2 d-none" data-weight-error>五项权重不能同时为 0。</div>
             <div class="d-flex gap-2">
               <button type="submit" class="btn btn-sm btn-abyss flex-grow-1">锁定权重</button>
-              <a href="{{ url_for('catalog.detail', anime_id=anime.id) }}" class="btn btn-sm btn-outline-abyss">恢复默认</a>
+              <a href="{{ url_for('catalog.detail', anime_id=anime.id, mode="cohort" if cohort else none) }}" class="btn btn-sm btn-outline-abyss">恢复默认</a>
             </div>
           </form>
         </details>

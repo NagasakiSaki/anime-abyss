@@ -28,6 +28,7 @@ from ..domain import (
     normalized_text, parse_bgm_infobox, watched_commitment_ratio,
 )
 from ..models import Anime, latest_import, now_utc
+from .catalog import snapshot_prior
 from .covers import USER_AGENT, save_cover_from_url
 from .importer import ARCHIVE_NAME, ArchiveImportError, import_archive
 
@@ -39,7 +40,7 @@ class LiveSyncError(ValueError):
     pass
 
 
-def parse_live_subject_payload(raw: dict) -> dict:
+def parse_live_subject_payload(raw: dict, prior_mean=DEFAULT_PRIOR_MEAN) -> dict:
     """Validate and map official Bangumi OpenAPI v0 /v0/subjects/{id} JSON to Anime columns."""
     if not isinstance(raw, dict) or raw.get("type") != 2:
         raise LiveSyncError("Bangumi API 返回的数据不是有效动画条目。")
@@ -66,7 +67,7 @@ def parse_live_subject_payload(raw: dict) -> dict:
         if rating_count and isinstance(raw_score, (int, float)) and 1 <= raw_score <= 10 and isfinite(raw_score)
         else None
     )
-    bayes = bayesian_score(score, rating_count, prior_mean=DEFAULT_PRIOR_MEAN, prior_m=BAYES_PRIOR_M)
+    bayes = bayesian_score(score, rating_count, prior_mean=prior_mean, prior_m=BAYES_PRIOR_M)
     raw_rank = rating_obj.get("rank")
     bgm_rank = int(raw_rank) if isinstance(raw_rank, int) and raw_rank > 0 else None
 
@@ -152,7 +153,7 @@ def refresh_subject_live(anime_id: int, force: bool = False) -> dict:
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as err:
         raise LiveSyncError("无法连接 Bangumi 官方接口，请稍后重试或检查网络。") from err
 
-    parsed = parse_live_subject_payload(raw)
+    parsed = parse_live_subject_payload(raw, snapshot_prior())
     if parsed["name"]:
         anime.name = parsed["name"]
     anime.name_cn = parsed["name_cn"]

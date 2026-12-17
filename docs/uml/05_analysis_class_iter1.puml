@@ -40,20 +40,22 @@ package "控制类 (Control)" {
     +get_anime_detail(anime_id)
   }
   class AnalyticsController <<control>> {
-    +reach_ranking(mode, filters)
+    +reach_ranking(mode, filters, order, weights)
     +iceberg_summary(tier, filters)
     +chart_aggregates()
   }
   class LibraryController <<control>> {
-    +upsert_entry(user_id, anime_id, status, score, notes, watched, total)
+    +upsert_entry(user_id, anime_id, status, score, notes, watched, total, create_only, version)
     +list_user_entries(user_id, status, sort, keyword)
     +add_wish(user_id, anime_id)
-    +advance_episode(user_id, anime_id, previous)
+    +advance_episode(user_id, anime_id, previous, version)
+    +delete_entry(user_id, anime_id, version)
     +library_csv(user_id)
   }
   class ProfileController <<control>> {
     +build_report(user_id)
-    +compute_radar(entries)
+    +genre_diversity(counts)
+    +recommend_for_user(user_id, limit)
     +assign_title(metrics)
   }
   class ImportController <<control>> {
@@ -127,6 +129,7 @@ package "实体类与领域对象 (Entity & Domain)" {
     +id: Integer
     +filename: String
     +snapshot_date: Date
+    +prior_mean: Float
     +sha256: String
     +status: String
     +rows_read: Integer
@@ -185,7 +188,7 @@ CatalogController ..> Anime
 CatalogController ..> AnimeGenre
 AnalyticsController ..> Anime
 AnalyticsController ..> ReachStrategy
-LibraryController ..> WatchProgress : 校验集数\n判定完播
+LibraryController ..> WatchProgress : 校验状态与集数\n判定完播
 LibraryController ..> WatchEntry
 LibraryController ..> Anime
 ProfileController ..> WatchEntry

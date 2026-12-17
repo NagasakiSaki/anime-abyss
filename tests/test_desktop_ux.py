@@ -50,3 +50,46 @@ def test_quick_action_rejects_invalid_selection_and_keeps_form_fallback(client):
 
 def test_inline_actions_still_require_csrf(csrf_app):
     assert csrf_app.test_client().post("/library/entries/1001/wish", headers=JSON_HEADERS).status_code == 400
+
+
+def test_stale_editor_cannot_undo_progress_or_recreate_deleted_record(client):
+    login(client, "alice", "password123")
+    url = "/library/entries"
+    data = dict(anime_id=1001, status="doing", watched=3, total=12, notes="模拟备注")
+    original = client.post(url, data=data, headers=JSON_HEADERS).json["version"]
+    for path in ("/anime/1001", "/library"):
+        assert f'name="version" value="{original}"' in client.get(path).text
+    advanced = client.post(url + "/1001/advance", data=dict(previous=3, version=original),
+                           headers=JSON_HEADERS).json
+    assert advanced["watched"] == 4 and advanced["version"] != original
+    old_page = dict(data, next="/anime/1001")
+    assert client.post(url, data=old_page, headers=JSON_HEADERS).status_code == 409
+    stale = dict(data, version=original, notes="模拟过期修改")
+    for suffix in ("", "/1001/delete"):
+        assert client.post(url + suffix, data=stale, headers=JSON_HEADERS).status_code == 409
+    assert "已看 4 / 12 集" in client.get("/library").text
+    fresh = dict(data, version=advanced["version"], watched=4)
+    client.post(url + "/1001/delete", data=fresh)
+    assert client.post(url, data=fresh, headers=JSON_HEADERS).status_code == 409
+    assert "entry-1001" not in client.get("/library").text
+
+
+def test_progress_rules_and_filtered_counts(client):
+    login(client, "alice", "password123")
+    url = "/library/entries"
+    for status in ("wish", "done"):
+        data = dict(anime_id=1001, status=status, watched=3, total=12)
+        assert client.post(url, data=data, headers=JSON_HEADERS).status_code == 409
+    assert client.post(url, data=dict(data, total=""), headers=JSON_HEADERS).json["status"] == "done"
+    client.post(url + "/1002/wish")
+    html = client.get("/library?keyword=模拟不存在的片名").text
+    assert "共 2 部" in html and 'id="match-count">0<' in html
+    assert 'id="clear-library" href="/library"' in html
+    assert 'id="match-count">1<' in client.get("/library?status=wish").text
+
+
+def test_home_uses_scenery_and_keeps_interactive_layers(client):
+    html = client.get("/").text
+    assert "img/coast.svg" in html and "peach-coast.webp" not in html
+    assert 'id="sea-bubbles"' in html and "reel-posters" in html
+    assert client.get("/static/img/coast.svg").status_code == 200

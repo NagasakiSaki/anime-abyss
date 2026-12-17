@@ -58,7 +58,7 @@
 | `active` | BOOLEAN | NOT NULL, 复合索引前导列 | 是否属于当前已发布快照 |
 | `reach` / `reach_n` | FLOAT / INTEGER | 可空, `ix_anime_reach` | 全站广度百分位 $G$ / 全站有效样本量 |
 | `cohort_reach` / `cohort_n` | FLOAT / INTEGER | 可空 | 同类同年代组内百分位 / 组内样本量（不足 100 时 `cohort_reach` 为空） |
-| `tier` | INTEGER | 可空, `ix_anime_tier` | 幂律五层受众层级（0 破圈大众热门 ～ 4 深渊级冷门） |
+| `tier` | INTEGER | 可空, `ix_anime_tier` | 百分位五层受众层级（0 破圈大众热门 ～ 4 深渊级冷门） |
 | `synced_at` | DATETIME | 可空 | 单条目最近一次实时同步时间 |
 
 ### 2.3 `anime_genre`（受控题材关联表）
@@ -87,6 +87,7 @@
 | `id` | INTEGER | PK, AUTO | 批次号 |
 | `filename` | VARCHAR(250) | NOT NULL | 归档文件名 |
 | `snapshot_date` | DATE | NOT NULL | 快照日期 |
+| `prior_mean` | REAL | 可空 | 成功发布时有评分作品的算术平均分。批量与单条口碑、五维评分共用。失败批次不作为基准。 |
 | `sha256` | VARCHAR(64) | NOT NULL, INDEX | 文件 SHA-256（幂等判重） |
 | `status` | VARCHAR(12) | NOT NULL | `published` 或 `failed` |
 | `rows_read` / `anime_count` / `skipped` | INTEGER | NOT NULL | 扫描总行数 / 发布动画数 / 跳过数 |
@@ -132,10 +133,10 @@
 | `catalog` | `GET /api/anime/search` | 公开 | UC13/UC09 | 轻量级作品自动补全检索 JSON（供对比页与个人空间快速添加） |
 | `accounts` | `GET/POST /login`, `/register`, `/account`; `POST /logout` | 公开/登录 | UC01/UC02 | 账户认证与改密 |
 | `library` | `GET /library` | 登录 | UC09–UC11 | 个人观影空间（五态过滤、片名和备注关键词 `keyword`、列表管理、快速添加） |
-| `library` | `POST /library/entries` | 登录+CSRF | UC09/UC10 | 新增或更新本人观影记录，支持 `watched` 与 `total` |
+| `library` | `POST /library/entries` | 登录+CSRF | UC09/UC10 | 新增或更新本人观影记录，新增表单使用 `create_only=1`，编辑表单提交 `version`（原 updated_at 的 ISO 时间）、`watched` 与 `total`。版本冲突时 JSON 返回 409，页面表单重定向并提示刷新 |
 | `library` | `POST /library/entries/<int:anime_id>/wish` | 登录+CSRF | UC09 | 仅新增想看，已有记录不变 |
-| `library` | `POST /library/entries/<int:anime_id>/advance` | 登录+CSRF | UC10 | 按旧值 `previous` 条件更新，增加一集并判断是否完播 |
+| `library` | `POST /library/entries/<int:anime_id>/advance` | 登录+CSRF | UC10 | 按旧值 `previous` 和页面版本 `version` 条件更新，增加一集并判断是否完播 |
 | `library` | `GET /library/export.csv` | 登录 | UC10 | 下载本人全量记录，UTF-8 BOM，禁止缓存 |
-| `library` | `POST /library/entries/<int:anime_id>/delete` | 登录+CSRF | UC11 | 删除本人观影记录 |
+| `library` | `POST /library/entries/<int:anime_id>/delete` | 登录+CSRF | UC11 | 核对页面版本 `version` 后删除本人观影记录 |
 | `library` | `GET /profile/report` | 登录 | UC12/UC14 | 个人偏好画像报告页（婆罗门指数、审美雷达图、二次元成分鉴定、个性化推荐） |
 | `admin` | `GET/POST /admin/` | 管理员+CSRF | UC15 | 管理员本地归档导入与历史诊断控制台 |

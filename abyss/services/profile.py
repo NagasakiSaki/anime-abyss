@@ -1,11 +1,20 @@
 from collections import Counter, defaultdict
+from math import log
 
 from sqlalchemy import select
 
 from .. import db
-from ..domain import DEFAULT_WEIGHTS, STATUSES, TIERS, brahmin_breakdown, decade_of, pearson_affinity
+from ..domain import DEFAULT_WEIGHTS, GENRE_LIST, STATUSES, TIERS, brahmin_breakdown, decade_of, pearson_affinity
 from ..models import WatchEntry
-from .catalog import snapshot_as_of
+from .catalog import snapshot_as_of, snapshot_prior
+
+
+def genre_diversity(counts):
+    total = sum(counts.values())
+    if not total:
+        return None
+    entropy = -sum((n / total) * log(n / total) for n in counts.values() if n)
+    return round(max(0.0, entropy * 100 / log(len(GENRE_LIST))), 1)
 
 
 def _assign_persona_title(done_count, personal_brahmin, niche_ratio, abyss_ratio, top_genre, top_decade, mean_delta):
@@ -40,18 +49,18 @@ def _assign_persona_title(done_count, personal_brahmin, niche_ratio, abyss_ratio
 
     parts = []
     if top_genre:
-        parts.append(f"你的核心精神食粮偏向「{top_genre}」")
+        parts.append(f"最常看的题材是「{top_genre}」")
     if top_decade:
         parts.append(f"作品年代重心落在 {top_decade} 年代")
     if personal_brahmin is not None:
         parts.append(f"个人加权动画婆罗门指数达到 {personal_brahmin:.1f}")
     if mean_delta is not None:
         if mean_delta <= -0.5:
-            parts.append(f"个人打分平均比 Bangumi 社区严格 {abs(mean_delta):.2f} 分")
+            parts.append(f"个人打分平均比 Bangumi 社区低 {abs(mean_delta):.2f} 分")
         elif mean_delta >= 0.5:
-            parts.append(f"个人打分平均比 Bangumi 社区宽容 {mean_delta:.2f} 分")
+            parts.append(f"个人打分平均比 Bangumi 社区高 {mean_delta:.2f} 分")
         else:
-            parts.append("个人打分与 Bangumi 社区口碑高度同步")
+            parts.append("个人与社区的平均分差小于 0.5 分")
 
     summary = "，".join(parts) + "。" if parts else "你的观影偏好分布均衡，横跨多个题材与年代。"
     return {"title": title, "badge": badge, "summary": summary}
@@ -102,10 +111,11 @@ def build_profile_report(user_id):
     studio_counts = Counter()
     decade_counts = Counter()
 
+    prior = snapshot_prior()
     notable_entries = []
     for e in done_entries:
         a = e.anime
-        bd = brahmin_breakdown(a, as_of, DEFAULT_WEIGHTS)
+        bd = brahmin_breakdown(a, as_of, DEFAULT_WEIGHTS, prior)
         w = 1.0 + (e.score - 1.0) / 9.0 if e.score is not None else 1.0
         if bd["score"] is not None:
             weighted_sum += bd["score"] * w
@@ -131,7 +141,7 @@ def build_profile_report(user_id):
                 paired_scores.append((e.score, a.score))
 
         # Deduplicate genres, directors & studios per anime
-        for g in set(a.genre_labels):
+        for g in sorted(set(a.genre_labels)):
             genre_counts[g] += 1
             if e.score is not None:
                 genre_scores[g].append(e.score)
@@ -155,15 +165,15 @@ def build_profile_report(user_id):
     mean_delta = round(sum(paired_deltas) / len(paired_deltas), 2) if paired_deltas else None
     affinity_r = pearson_affinity(paired_scores)
     if affinity_r is None:
-        affinity_label = "样本积累中（需 ≥3 部有分差打分）"
+        affinity_label = "需至少 3 部双方均有评分的作品，且双方评分各有变化"
     elif affinity_r >= 0.55:
-        affinity_label = "高度共识派"
+        affinity_label = "评分趋势较一致"
     elif affinity_r >= 0.15:
-        affinity_label = "温和同频派"
+        affinity_label = "评分趋势正相关"
     elif affinity_r >= -0.2:
-        affinity_label = "独立审美派"
+        affinity_label = "评分趋势相关较弱"
     else:
-        affinity_label = "硬核逆反派"
+        affinity_label = "评分趋势负相关"
 
     reach_n = len(reach_vals)
     # Aligned with Power-Law Iceberg: tier >= 2 (reach < 85) is niche+, tier >= 3 (reach < 65) is deep/abyss
@@ -195,14 +205,14 @@ def build_profile_report(user_id):
         if mean_delta is not None else None
     )
     dim_controversy = round(sum(disp_vals) / len(disp_vals), 1) if disp_vals else None
-    dim_breadth = round(min(100.0, len(genre_counts) / 10.0 * 100.0), 1) if genre_counts else 0.0
+    dim_breadth = genre_diversity(genre_counts)
 
     radar_dims = [
         {"name": "小众探索", "value": dim_obscurity, "denominator": f"{reach_n} 部有效分层作品"},
         {"name": "年代沉淀", "value": dim_vintage, "denominator": f"{len(age_vals)} 部已知发行日作品"},
-        {"name": "审美严苛", "value": dim_strictness, "denominator": f"{len(paired_deltas)} 部双端有评分作品"},
-        {"name": "争议包容", "value": dim_controversy, "denominator": f"{len(disp_vals)} 部评分 ≥20 人作品"},
-        {"name": "题材广度", "value": dim_breadth, "denominator": f"覆盖 {len(genre_counts)}/30 受控题材"},
+        {"name": "评分严格程度", "value": dim_strictness, "denominator": f"{len(paired_deltas)} 部双端有评分作品"},
+        {"name": "争议作品观看倾向", "value": dim_controversy, "denominator": f"{len(disp_vals)} 部评分 ≥20 人作品"},
+        {"name": "题材多样性", "value": dim_breadth, "denominator": f"覆盖 {len(genre_counts)}/{len(GENRE_LIST)} 类，按题材频次计算归一化熵"},
     ]
 
     persona = _assign_persona_title(

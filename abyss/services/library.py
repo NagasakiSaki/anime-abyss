@@ -3,14 +3,32 @@ from io import StringIO
 
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.exc import StaleDataError
 
 from .. import db
 from ..domain import STATUSES, WatchProgress, normalized_text
 from ..models import Anime, WatchEntry, now_utc
 
 
+STALE = "记录已在其他页面更改或删除，请刷新后重新编辑。"
+
+
+def check_version(entry, version):
+    if version is not None and (entry is None or version != entry.updated_at.isoformat()):
+        raise ValueError(STALE)
+
+
+def commit_entry():
+    try:
+        db.session.commit()
+    except StaleDataError as exc:
+        db.session.rollback()
+        raise ValueError(STALE) from exc
+
+
 def upsert_entry(user_id, anime_id, status, score=None, notes="", *,
-                 watched=None, total=None, create_only=False):
+                 watched=None, total=None, create_only=False, version=None):
     if status not in STATUSES:
         raise ValueError("观影状态无效。")
 
@@ -36,6 +54,7 @@ def upsert_entry(user_id, anime_id, status, score=None, notes="", *,
             WatchEntry.anime_id == anime_id,
         )
     )
+    check_version(entry, version)
     created = entry is None
     if created:
         entry = WatchEntry(user_id=user_id, anime_id=anime_id)
@@ -46,14 +65,20 @@ def upsert_entry(user_id, anime_id, status, score=None, notes="", *,
         entry.episodes_watched if watched is None else watched,
         entry.episode_total if total is None else total,
     )
+    entry.status = progress.status_after_save(status)
     entry.episodes_watched = progress.watched
     entry.episode_total = progress.total
-    entry.status = progress.status_after_save(status)
     entry.score = parsed_score
     entry.notes = clean_notes
     entry.updated_at = now_utc()
     db.session.add(entry)
-    db.session.commit()
+    try:
+        commit_entry()
+    except IntegrityError as exc:
+        db.session.rollback()
+        if created and entry_progress(user_id, anime_id):
+            raise ValueError(STALE) from exc
+        raise
     return entry, created
 
 
@@ -71,33 +96,40 @@ def add_wish(user_id, anime_id):
     return result.rowcount == 1
 
 
-def advance_episode(user_id, anime_id, previous):
+def advance_episode(user_id, anime_id, previous, version=None):
     """Compare-and-set protects progress from double clicks and stale tabs."""
     if previous is None or not 0 <= previous < 99999 or not 0 < anime_id < 2**63:
         raise ValueError("进度无效，请手动编辑集数。")
     next_count = previous + 1
+    current = entry_progress(user_id, anime_id)
+    check_version(current, version)
+    if current is None:
+        raise ValueError(STALE)
     result = db.session.execute(
         update(WatchEntry)
         .where(
             WatchEntry.user_id == user_id, WatchEntry.anime_id == anime_id,
             WatchEntry.status.in_(("doing", "wish")),
             WatchEntry.episodes_watched == previous,
+            WatchEntry.updated_at == current.updated_at,
             or_(WatchEntry.episode_total.is_(None), WatchEntry.episode_total >= next_count),
         )
         .values(
             episodes_watched=next_count, updated_at=now_utc(),
             status=case((WatchEntry.episode_total == next_count, "done"), else_="doing"),
         )
+        .returning(WatchEntry.status, WatchEntry.episodes_watched, WatchEntry.episode_total, WatchEntry.updated_at)
         .execution_options(synchronize_session=False)
-    )
+    ).one_or_none()
     db.session.commit()
-    if not result.rowcount:
+    if result is None:
         raise ValueError("记录已变化或无法继续追番，请刷新后查看。")
+    return result
 
 
 def entry_progress(user_id, anime_id):
     return db.session.execute(
-        select(WatchEntry.status, WatchEntry.episodes_watched, WatchEntry.episode_total)
+        select(WatchEntry.status, WatchEntry.episodes_watched, WatchEntry.episode_total, WatchEntry.updated_at)
         .where(WatchEntry.user_id == user_id, WatchEntry.anime_id == anime_id)
     ).one_or_none()
 
@@ -140,7 +172,7 @@ def library_csv(user_id):
     return stream.getvalue().encode("utf-8-sig")
 
 
-def delete_entry(user_id, anime_id):
+def delete_entry(user_id, anime_id, version=None):
     entry = db.session.scalar(
         select(WatchEntry).where(
             WatchEntry.user_id == user_id,
@@ -149,8 +181,9 @@ def delete_entry(user_id, anime_id):
     )
     if entry is None:
         return False
+    check_version(entry, version)
     db.session.delete(entry)
-    db.session.commit()
+    commit_entry()
     return True
 
 

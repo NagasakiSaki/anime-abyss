@@ -281,6 +281,7 @@
   function renderProgress(form, entry) {
     const row = form.closest(".watch-row,.continue-item");
     const old = form.dataset.status;
+    for (const input of row.querySelectorAll('input[name="version"]')) input.value = entry.version;
     const total = entry.total ? " / " + entry.total : "";
     row.querySelector(".episode-readout span").textContent = "已看 " + entry.watched + total + " 集";
     const bar = row.querySelector("progress");
@@ -304,9 +305,10 @@
     if (tab?.dataset.statusCount && tab.dataset.statusCount !== entry.status) {
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
+      document.getElementById("match-count").textContent = document.querySelectorAll(".watch-row").length;
       if (next) next.querySelector(".poster-title")?.focus({preventScroll:true});
       else {
-        const all = document.querySelector(".library-tabs a");
+        const all = document.getElementById("clear-library");
         const link = document.createElement("a");
         link.href = all.href;
         link.className = "abyss-card p-4 text-center";

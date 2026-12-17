@@ -9,7 +9,7 @@ from ..domain import (
     SOURCES, TIER_NAMES, TIER_RANGES, TIERS, brahmin_breakdown,
 )
 from ..models import Anime, AnimeGenre
-from .catalog import snapshot_as_of
+from .catalog import snapshot_as_of, snapshot_prior
 
 
 def _apply_common_filters(stmt, platform=None, decade=None, genre="", region="", source_type=""):
@@ -304,6 +304,14 @@ def reach_ranking(
 
     fallback_reason = None
     effective_mode = mode if mode in ("global", "cohort") else "global"
+    prior = snapshot_prior()
+    if order == "bgm_rank":
+        stmt = stmt.where(Anime.bgm_rank.is_not(None))
+    elif order in ("obscure_gems", "score_desc", "dispersion_desc", "polarization_desc", "brahmin_desc"):
+        stmt = stmt.where(Anime.rating_count >= MIN_RATINGS, Anime.score.is_not(None))
+    elif order == "completion_desc":
+        stmt = stmt.where(Anime.rating_count >= 100, Anime.completion_rate.is_not(None))
+
     if effective_mode == "cohort":
         cohort_avail = db.session.scalar(
             select(func.count()).select_from(
@@ -312,33 +320,24 @@ def reach_ranking(
         ) or 0
         if cohort_avail == 0:
             effective_mode = "global"
-            fallback_reason = f"当前筛选范围内无满足同类同年代样本量 ≥ {MIN_COHORT} 的分组，已自动回退至全站基准。"
+            fallback_reason = f"当前筛选范围内无满足同类同年代样本量 ≥ {MIN_COHORT} 的分组，已自动回退至全库基准。"
         else:
             stmt = stmt.where(Anime.cohort_reach.is_not(None))
 
-    reach_col = Anime.cohort_reach if effective_mode == "cohort" else Anime.reach
-
-    if order == "bgm_rank":
-        stmt = stmt.where(Anime.bgm_rank.is_not(None))
-    elif order in ("obscure_gems", "score_desc", "dispersion_desc", "polarization_desc"):
-        stmt = stmt.where(Anime.rating_count >= MIN_RATINGS, Anime.score.is_not(None))
+    cohort = effective_mode == "cohort"
+    reach_col = Anime.cohort_reach if cohort else Anime.reach
     if order == "obscure_gems":
-        stmt = stmt.where(Anime.reach < 88.0)
-    elif order == "completion_desc":
-        stmt = stmt.where(Anime.rating_count >= 100, Anime.completion_rate.is_not(None))
-
-    total_pool = db.session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+        stmt = stmt.where(reach_col < 88.0)
 
     if order == "brahmin_desc":
         # Score ALL qualified candidates via lightweight scalar projection (no truncation bias)
         from types import SimpleNamespace
         from ..domain import index_components, weighted_index
 
-        qual_sub = stmt.where(Anime.rating_count >= MIN_RATINGS, Anime.score.is_not(None)).subquery()
-        total_pool = db.session.scalar(select(func.count()).select_from(qual_sub)) or 0
+        qual_sub = stmt.subquery()
         scalar_rows = db.session.execute(
             select(
-                qual_sub.c.id, qual_sub.c.reach, qual_sub.c.score, qual_sub.c.rating_count,
+                qual_sub.c.id, (qual_sub.c.cohort_reach if cohort else qual_sub.c.reach), qual_sub.c.score, qual_sub.c.rating_count,
                 qual_sub.c.bayes_score, qual_sub.c.year, qual_sub.c.date,
                 qual_sub.c.dispersion, qual_sub.c.polarization, qual_sub.c.hardcore_score,
             )
@@ -350,9 +349,10 @@ def reach_ranking(
                 year=yr_val, date=dt_val, dispersion=disp_val, polarization=pol_val,
                 hardcore_score=hc_val,
             )
-            idx_val = weighted_index(index_components(proxy, as_of), weights)
+            idx_val = weighted_index(index_components(proxy, as_of, prior), weights)
             if idx_val is not None:
                 scored_ids.append((idx_val, aid))
+        total_pool = len(scored_ids)
         scored_ids.sort(key=lambda item: (-item[0], item[1]))
         top_ids = [aid for _, aid in scored_ids[:limit]]
         by_id = {
@@ -362,12 +362,13 @@ def reach_ranking(
         rows = [
             {
                 "anime": by_id[aid],
-                "breakdown": brahmin_breakdown(by_id[aid], as_of, weights),
+                "breakdown": brahmin_breakdown(by_id[aid], as_of, weights, prior, cohort=cohort),
                 "display_reach": by_id[aid].cohort_reach if effective_mode == "cohort" else by_id[aid].reach,
             }
             for aid in top_ids if aid in by_id
         ]
     else:
+        total_pool = db.session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
         order_map = {
             "bgm_rank": (Anime.bgm_rank.asc(), Anime.id.asc()),
             "reach_desc": (reach_col.desc(), Anime.id.asc()),
@@ -383,7 +384,7 @@ def reach_ranking(
         rows = [
             {
                 "anime": a,
-                "breakdown": brahmin_breakdown(a, as_of, weights),
+                "breakdown": brahmin_breakdown(a, as_of, weights, prior, cohort=cohort),
                 "display_reach": a.cohort_reach if effective_mode == "cohort" else a.reach,
             }
             for a in animes

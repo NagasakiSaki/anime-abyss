@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 500" width="1500" height="500">
+  <defs>
+    <filter id="wash" x="-30%" y="-50%" width="160%" height="200%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="46"/>
+    </filter>
+    <filter id="paper" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".58" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <linearGradient id="veil">
+      <stop stop-color="#fff5e8" stop-opacity=".9"/>
+      <stop offset=".36" stop-color="#fff6e6" stop-opacity=".68"/>
+      <stop offset=".62" stop-color="#fff6e6" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1500" height="500" fill="#fff0de"/>
+  <g filter="url(#wash)">
+    <path fill="#ffc6b2" d="M-90-80H1100Q830 260 610 157T-90 100Z"/>
+    <path fill="#a6d6e5" d="M520-80H1620V160Q1300 60 1100 230T520-80"/>
+    <path fill="#b5b8e4" d="M810 155Q990-20 1240 58T1610 40V300L1170 268Z"/>
+    <path fill="#ff9c99" d="M460 535Q510 247 777 215T1190 91Q1360 31 1600 190L1399 411Z"/>
+    <path fill="#ffda99" d="M370 520Q715 335 865 226T1190 173Q1000 264 942 520Z"/>
+    <path fill="#fff9db" d="M546 515Q1050 229 1290 250T1610 162V325L690 559Z"/>
+    <path fill="#80c7d6" d="M712 545Q1040 282 1250 310T1610 122V560Z"/>
+    <path fill="#c7b7de" d="M940 564Q1225 315 1570 421V585Z"/>
+    <path fill="#fbc5b9" d="M-80 503Q130 274 500 472T850 455L880 620H-80Z"/>
+  </g>
+  <rect width="1500" height="500" fill="url(#veil)"/>
+  <rect width="1500" height="500" filter="url(#paper)" opacity=".14" style="mix-blend-mode:multiply"/>
+</svg>

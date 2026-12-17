@@ -15,7 +15,7 @@ entity "AnimeGenre" as Genre
 
 User -> View : 访问 GET /profile/report
 View -> View : @login_required 校验登录态并获取 current_user.id
-View -> Ctrl : build_report(user_id=current_user.id)
+View -> Ctrl : build_profile_report(user_id=current_user.id)
 
 Ctrl -> Entry : 按 user_id 查询本人全部观影记录 (严格用户隔离)
 Entry -> Anime : 关联加载 Anime 指标 (score, year, reach, tier, dispersion)
@@ -29,9 +29,9 @@ else 存在有效已看样本
   Ctrl -> Ctrl : 统计五态分布 (覆盖全部记录)
   Ctrl -> Ctrl : 对 done 样本按个人评分权重 1+(r-1)/9 加权计算个人婆罗门指数
   Ctrl -> Ctrl : 按作品去重聚合高频题材、年代重心与小众探索比例
-  Ctrl -> Ctrl : 计算审美雷达图各维度值 (0–100) 并标注分母
+  Ctrl -> Ctrl : 按题材频数计算归一化熵，生成五维偏好雷达图
   Ctrl -> Ctrl : 规则引擎生成「二次元成分鉴定」称号与偏好报告文案
   Ctrl --> View : 返回完整 ProfileReport DTO
-  View --> User : 渲染婆罗门指数卡片、ECharts 审美雷达图与成分报告
+  View --> User : 渲染婆罗门指数卡片、ECharts 观影偏好雷达图与成分报告
 end
 @enduml

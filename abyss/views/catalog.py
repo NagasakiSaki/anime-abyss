@@ -14,8 +14,21 @@ from ..services.rater_insight import RaterInsightError, refresh_rater_insight
 bp = Blueprint("catalog", __name__)
 
 
+WEIGHT_KEYS = ("w_obscurity", "w_score", "w_age", "w_dispersion", "w_hardcore")
+
+
+def _weight_params(weights):
+    return dict(zip(WEIGHT_KEYS, map(int, weights))) if weights != DEFAULT_WEIGHTS else {}
+
+
+def _detail_return(anime_id):
+    weights, _ = _extract_weights_from_args()
+    mode = "cohort" if request.args.get("mode") == "cohort" else None
+    return redirect(url_for("catalog.detail", anime_id=anime_id, mode=mode, **_weight_params(weights)))
+
+
 def _extract_weights_from_args():
-    keys = ("w_obscurity", "w_score", "w_age", "w_dispersion", "w_hardcore")
+    keys = WEIGHT_KEYS
     if not any(k in request.args for k in keys):
         return DEFAULT_WEIGHTS, None
     try:
@@ -80,10 +93,10 @@ def discover():
 def detail(anime_id):
     weights, weight_error = _extract_weights_from_args()
     user_id = current_user.id if current_user.is_authenticated else None
-    data = get_anime_detail(anime_id, user_id=user_id, weights=weights)
+    data = get_anime_detail(anime_id, user_id=user_id, weights=weights, cohort=request.args.get("mode") == "cohort")
     if data is None:
         abort(404)
-    return render_template("detail.html", weights=weights, weight_error=weight_error, **data)
+    return render_template("detail.html", weight_params=_weight_params(weights), weights=weights, weight_error=weight_error, **data)
 
 
 @bp.get("/analytics")
@@ -107,6 +120,7 @@ def analytics():
     return render_template(
         "analytics.html",
         ranking=ranking,
+        weight_params=_weight_params(weights),
         charts=charts,
         platform=platform,
         decade=decade,
@@ -238,12 +252,12 @@ def refresh_anime(anime_id):
         if wants_json:
             return jsonify({"ok": False, "error": str(err)}), 400
         flash(str(err), "error")
-        return redirect(url_for("catalog.detail", anime_id=anime_id))
+        return _detail_return(anime_id)
 
     if wants_json:
         return jsonify({"ok": True, **result})
     flash(result["message"], "info" if result.get("throttled") else "success")
-    return redirect(url_for("catalog.detail", anime_id=anime_id))
+    return _detail_return(anime_id)
 
 
 @bp.post("/anime/<int:anime_id>/rater-insight")
@@ -255,9 +269,9 @@ def analyze_raters(anime_id):
         if wants_json:
             return jsonify({"ok": False, "error": str(err)}), 400
         flash(str(err), "error")
-        return redirect(url_for("catalog.detail", anime_id=anime_id))
+        return _detail_return(anime_id)
 
     if wants_json:
         return jsonify({"ok": True, **result})
     flash(result["message"], "info" if result.get("throttled") else "success")
-    return redirect(url_for("catalog.detail", anime_id=anime_id))
+    return _detail_return(anime_id)

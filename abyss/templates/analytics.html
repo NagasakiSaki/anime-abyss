@@ -6,7 +6,7 @@
   <div>
     <h1 class="h2 text-light mb-1">受众广度与深度榜单</h1>
     <div class="text-secondary small">
-      {{ '同类同年代基准（n ≥ 100）' if ranking.mode == 'cohort' else '全站双信号基准' }} · 样本 {{ ranking.total_pool | amount }} 部
+      {{ '同类同年代基准（n ≥ 100）' if ranking.mode == 'cohort' else '当前动画数据集基准' }} · 符合条件 {{ ranking.total_pool | amount }} 部 · 快照 {{ ranking.as_of }}
     </div>
   </div>
   <div class="abyss-pills">
@@ -17,15 +17,20 @@
       ('score_desc', '贝叶斯口碑'),
       ('brahmin_desc', '婆罗门指数'),
       ('polarization_desc', '两极争议'),
-      ('completion_desc', '高完播神作')
+      ('completion_desc', '高完成率榜')
     ] %}
     {% for key, label in tabs %}
-      <a class="abyss-pill {% if ranking.order == key %}active{% endif %}"
-         href="{{ url_for('catalog.analytics', order=key, mode=ranking.requested_mode, region=region, platform=platform, source=source_type, decade=decade, genre=genre) }}">{{ label }}</a>
+      <a data-keep-weights class="abyss-pill {% if ranking.order == key %}active{% endif %}"
+         href="{{ url_for('catalog.analytics', order=key, mode=ranking.requested_mode, region=region, platform=platform, source=source_type, decade=decade, genre=genre, **weight_params) }}">{{ label }}</a>
     {% endfor %}
   </div>
 </div>
 
+<p class="small text-secondary">
+  广度按收藏与评分人数计算，表示作品在所选基准中的互动规模百分位。冰山层级始终按全库划分。
+  {% if ranking.order == 'obscure_gems' %}本榜限广度低于 88（按未舍入值判断）、至少 20 人评分的作品，按贝叶斯口碑排序。{% endif %}
+  {% if ranking.order == 'completion_desc' %}完成率为看过人数占看过、搁置与弃坑总人数的比例，仅列至少 100 人评分的作品。{% endif %}
+</p>
 {% if ranking.fallback_reason %}
   <div class="alert alert-warning small mb-3">{{ ranking.fallback_reason }}</div>
 {% endif %}
@@ -84,8 +89,8 @@
     <div class="col-6 col-md-1">
       <label class="form-label" for="mode">基准</label>
       <select id="mode" name="mode" class="form-select form-select-sm">
-        <option value="global" {% if ranking.requested_mode == 'global' %}selected{% endif %}>全站</option>
-        <option value="cohort" {% if ranking.requested_mode == 'cohort' %}selected{% endif %}>同年代</option>
+        <option value="global" {% if ranking.requested_mode == 'global' %}selected{% endif %}>全库</option>
+        <option value="cohort" {% if ranking.requested_mode == 'cohort' %}selected{% endif %}>同类同年代</option>
       </select>
     </div>
     <div class="col-md-1">
@@ -121,10 +126,10 @@
         <tr>
           <th style="width:44px;">#</th>
           <th>作品</th>
-          <th>深渊层级</th>
+          <th>全库层级</th>
           <th class="text-end">广度</th>
           <th class="text-end">评分 / 贝叶斯</th>
-          <th class="text-end">两极度 / 硬核分</th>
+          <th class="text-end">{{ '完成率' if ranking.order == 'completion_desc' else '两极度 / 特征深度' }}</th>
           <th class="text-end">婆罗门指数</th>
         </tr>
       </thead>
@@ -137,9 +142,9 @@
               <div class="d-flex align-items-center gap-2">
                 <img src="{{ url_for('catalog.cover_image', anime_id=a.id) }}" alt="" loading="lazy" referrerpolicy="no-referrer" class="rounded flex-shrink-0" style="width:36px;height:50px;object-fit:cover;background:var(--sky);" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/cover-placeholder.svg') }}';">
                 <div>
-                  <a href="{{ url_for('catalog.detail', anime_id=a.id) }}" class="fw-semibold text-light">{{ a.title }}</a>
+                  <a data-keep-weights href="{{ url_for('catalog.detail', anime_id=a.id, mode=ranking.mode, **weight_params) }}" class="fw-semibold text-light">{{ a.title }}</a>
                   <div class="text-secondary" style="font-size:0.74rem;">
-                    {% if a.bgm_rank %}<span class="text-info fw-semibold">BGM #{{ a.bgm_rank }}</span> · {% endif %}{% if a.region %}{{ a.region }} · {% endif %}{{ platforms.get(a.platform, 'TV') }}{% if a.year %} · {{ a.year }}{% endif %} · {{ a.rating_count | amount }}人评
+                    {% if a.bgm_rank %}<span class="text-info fw-semibold">BGM #{{ a.bgm_rank }}</span> · {% endif %}{% if a.region %}{{ a.region }} · {% endif %}{{ platforms.get(a.platform, 'TV') }}{% if a.year %} · {{ a.year }}{% endif %} · {{ a.rating_count | amount }}人评{% if (a.rating_count or 0) < 20 %} · 样本有限{% endif %}
                   </div>
                 </div>
               </div>
@@ -151,8 +156,12 @@
               <span class="text-secondary small"> / {{ a.bayes_score | decimal(2) }}</span>
             </td>
             <td class="text-end small">
+              {% if ranking.order == 'completion_desc' %}
+              {{ (100 * a.completion_rate) | decimal(1) }}%
+              {% else %}
               <span class="text-light">{{ a.polarization | decimal(1) if a.polarization is not none else '—' }}</span>
               <span class="text-secondary"> · {{ a.hardcore_score | decimal(1) if a.hardcore_score is not none else '—' }}</span>
+              {% endif %}
             </td>
             <td class="text-end text-purple fw-semibold">{{ row.breakdown.score | decimal(1) }}</td>
           </tr>

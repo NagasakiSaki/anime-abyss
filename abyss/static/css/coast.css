@@ -1,10 +1,10 @@
-/* A full-bleed summer beach, with independent interactive and tide layers. */
+/* Soft washes of color with a separate interactive layer. */
 .coast{
   isolation:isolate;position:relative;width:100vw;margin-left:calc(50% - 50vw);overflow:hidden;
   background:#fff6ea;height:clamp(365px,31.5vw,625px);display:flex;align-items:center
 }
 .sea-art,#sea-bubbles,.tideline{position:absolute;inset:0;pointer-events:none}
-.sea-art{background:url("../img/peach-coast.webp") 50% 45%/cover;z-index:-2}
+.sea-art{background:url("../img/coast.svg") 70% 45%/cover;z-index:-2}
 #sea-bubbles{width:100%;height:100%;z-index:-1}
 .coast-inner{width:var(--wrap);margin:0 auto;padding:0 0 1.8vw 2vw}
 .coast-copy{position:relative;width:max-content;max-width:100%}
@@ -110,7 +110,7 @@
 .spectrum-track span{display:block;height:100%;background:currentColor;border-radius:12px}
 @media(min-width:1980px){.coast-inner{padding-left:0}.coast{height:32vw}}
 @media(max-width:1120px){
-  .sea-art{background-position:39% 45%}
+  .sea-art{background-position:68% 45%}
   .coast-inner{padding-left:0}
   .coast h1{font-size:6.5vw}
   .spectrum{gap:.65rem}
@@ -118,18 +118,18 @@
 }
 @media(max-width:920px){
   .coast{height:340px}
-  .sea-art{background-position:47% 50%}
+  .sea-art{background-position:76% 50%}
   .coast-copy:before{content:"";position:absolute;inset:-50px;background:radial-gradient(ellipse,#fff6eae8,transparent 75%);z-index:-1}
   .overview-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
   .spectrum{grid-template-columns:1fr}
   .spectrum a{grid-template-columns:6rem 6.5rem 1fr 7rem;align-items:center}
 }
 @media(max-width:760px){
-  .coast{height:calc(55vw + 203px);align-items:end;background:#fff4e6}
+  .coast{height:clamp(335px,82vw,390px);align-items:end;background:#fff4e6}
   .coast-inner{display:flex;justify-content:center;text-align:center;padding-bottom:49px}
   .sea-art{
-    height:61vw;background-position:88% 42%;background-size:auto 100%;
-    mask-image:linear-gradient(black 74%,transparent)
+    background-position:83% 42%;background-size:auto 100%;
+    mask-image:linear-gradient(black 15%,#0005 52%,transparent 93%)
   }
   .coast h1{font-size:clamp(46px,12.6vw,65px);margin:0 0 .29em}
   .coast-copy:before,.feature-label{display:none}

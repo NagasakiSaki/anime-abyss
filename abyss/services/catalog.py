@@ -5,12 +5,17 @@ from sqlalchemy import func, literal, select
 
 from .. import db
 from ..domain import (
-    DEFAULT_WEIGHTS, DISCOVERY_PRESETS, GENRE_LIST, MIN_COHORT, PLATFORMS,
+    DEFAULT_PRIOR_MEAN, DEFAULT_WEIGHTS, DISCOVERY_PRESETS, GENRE_LIST, MIN_COHORT, PLATFORMS,
     REGIONS, SOURCES, RatingHistogram, TIER_NAMES, TIERS, behavioral_rates,
     brahmin_breakdown, normalized_text,
 )
 from ..models import Anime, AnimeGenre, WatchEntry, latest_import
 from .rater_insight import get_cached_rater_insight
+
+
+def snapshot_prior():
+    snap = latest_import()
+    return snap.prior_mean if snap and snap.prior_mean is not None else DEFAULT_PRIOR_MEAN
 
 
 def snapshot_as_of():
@@ -182,14 +187,15 @@ def search_anime(
     }
 
 
-def get_anime_detail(anime_id, user_id=None, weights=DEFAULT_WEIGHTS):
+def get_anime_detail(anime_id, user_id=None, weights=DEFAULT_WEIGHTS, *, cohort=False):
     if not 0 < anime_id < 2**63:
         return None
     anime = db.session.get(Anime, anime_id)
     if anime is None:
         return None
     as_of = snapshot_as_of()
-    breakdown = brahmin_breakdown(anime, as_of, weights)
+    cohort = cohort and anime.cohort_reach is not None
+    breakdown = brahmin_breakdown(anime, as_of, weights, snapshot_prior(), cohort=cohort)
     entry = None
     if user_id is not None:
         entry = db.session.scalar(
@@ -204,23 +210,24 @@ def get_anime_detail(anime_id, user_id=None, weights=DEFAULT_WEIGHTS):
     cohort_note = None
     if anime.cohort_reach is None:
         if not anime.platform:
-            cohort_note = "作品载体暂不参与同类同年代分组，已回退至全站基准。"
+            cohort_note = "作品载体暂不参与同类同年代分组，已回退至全库基准。"
         elif anime.year is None:
-            cohort_note = "发行日期未知，暂不参与同类同年代分组，已回退至全站基准。"
+            cohort_note = "发行日期未知，暂不参与同类同年代分组，已回退至全库基准。"
         elif anime.reach is None:
             cohort_note = "尚无有效受众样本或尚未发行，暂不参与分层。"
         else:
-            cohort_note = f"同类同年代分组有效样本为 {anime.cohort_n or 0} 条（低于阈值 {MIN_COHORT}），已回退至全站基准。"
+            cohort_note = f"同类同年代分组有效样本为 {anime.cohort_n or 0} 条（低于阈值 {MIN_COHORT}），已回退至全库基准。"
 
     rater_insight = get_cached_rater_insight(anime_id)
     adjusted_brahmin = None
-    if breakdown["score"] is not None:
-        delta = rater_insight["brahmin_delta"] if rater_insight else 0.0
+    if breakdown["score"] is not None and rater_insight and rater_insight["eligible"]:
+        delta = rater_insight["brahmin_delta"]
         adjusted_brahmin = round(max(0.0, min(100.0, breakdown["score"] + delta)), 2)
 
     return {
         "anime": anime,
         "as_of": as_of,
+        "cohort": cohort,
         "breakdown": breakdown,
         "rater_insight": rater_insight,
         "adjusted_brahmin": adjusted_brahmin,
@@ -255,9 +262,10 @@ def compare_animes(raw_ids, weights=DEFAULT_WEIGHTS):
     ordered = [by_id[aid] for aid in unique_ids if aid in by_id]
     as_of = snapshot_as_of()
 
+    prior = snapshot_prior()
     enriched = []
     for anime in ordered:
-        bd = brahmin_breakdown(anime, as_of, weights)
+        bd = brahmin_breakdown(anime, as_of, weights, prior)
         counts = [int((anime.ratings or {}).get(str(i), 0)) for i in range(1, 11)]
         total_votes = sum(counts)
         pct_curve = [round(c / total_votes * 100.0, 2) if total_votes else 0.0 for c in counts]

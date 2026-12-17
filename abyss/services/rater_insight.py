@@ -16,7 +16,7 @@ import urllib.request
 from flask import current_app
 
 from .. import db
-from ..domain import analyze_bgm_rater_sample
+from ..domain import analyze_bgm_rater_sample, rater_verdict
 from ..models import Anime, AnimeRaterInsight, now_utc
 from .covers import USER_AGENT
 
@@ -61,6 +61,9 @@ def _fetch_comments_page(anime_id: int, limit: int = 50, offset: int = 0) -> tup
 def serialize_rater_insight(row: AnimeRaterInsight | None) -> dict | None:
     if row is None or not row.sample_size:
         return None
+    label, tone, eligible = rater_verdict(
+        row.sample_size, row.veteran_count, row.newbie_count, row.veteran_mean, row.newbie_mean
+    )
     stale = (now_utc() - row.fetched_at) > timedelta(days=INSIGHT_TTL_DAYS) if row.fetched_at else True
     return {
         "sample_size": row.sample_size,
@@ -79,9 +82,10 @@ def serialize_rater_insight(row: AnimeRaterInsight | None) -> dict | None:
         "neg_avg_years": row.neg_avg_years,
         "neg_veteran_pct": row.neg_veteran_pct,
         "pos_neg_age_gap": row.pos_neg_age_gap,
-        "verdict_label": row.verdict_label,
-        "verdict_tone": row.verdict_tone,
-        "brahmin_delta": row.brahmin_delta,
+        "verdict_label": label if not stale else "缓存已过期，请重新抽样",
+        "eligible": eligible and not stale,
+        "verdict_tone": tone if not stale else "neu",
+        "brahmin_delta": row.brahmin_delta if eligible and not stale else 0.0,
         "fetched_at": row.fetched_at.strftime("%Y-%m-%d %H:%M") if row.fetched_at else None,
         "stale": stale,
     }
@@ -113,7 +117,7 @@ def refresh_rater_insight(anime_id: int, force: bool = False) -> dict:
         return {
             "updated": False,
             "throttled": True,
-            "message": f"该作品刚刚完成评论者资历抽样，请在 {remain} 秒后再试。",
+            "message": f"该作品刚刚完成公开评论抽样，请在 {remain} 秒后再试。",
             "insight": serialize_rater_insight(existing),
         }
 
@@ -163,6 +167,6 @@ def refresh_rater_insight(anime_id: int, force: bool = False) -> dict:
     return {
         "updated": True,
         "throttled": False,
-        "message": f"已抽样分析 {stats['sample_size']} 位 Bangumi 评分用户（总评论 {total:,} 条），结果已本地缓存 7 天。",
+        "message": f"已抽样分析 {stats['sample_size']} 位有评分的公开评论用户（总评论 {total:,} 条），结果已本地缓存 7 天。",
         "insight": serialize_rater_insight(existing),
     }

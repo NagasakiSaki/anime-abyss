@@ -45,8 +45,8 @@ def test_analyze_bgm_rater_sample_distinguishes_veteran_backed_vs_veteran_reject
     assert res_a["pos_neg_age_gap"] > 5.0
     assert res_a["pos_veteran_pct"] == pytest.approx(100.0)
     assert res_a["neg_veteran_pct"] == pytest.approx(0.0)
-    assert res_a["verdict_label"] == "老用户力挺"
-    assert res_a["brahmin_delta"] > 0
+    assert res_a["verdict_label"] == "样本不足，仅展示统计"
+    assert res_a["brahmin_delta"] == 0
 
     # Case B: Newbies spam 10s, veterans give 2-3 -> veteran_shift < 0, negative age gap, negative delta
     veteran_rejected = [
@@ -61,8 +61,8 @@ def test_analyze_bgm_rater_sample_distinguishes_veteran_backed_vs_veteran_reject
     assert res_b["weighted_mean"] < res_b["raw_mean"]
     assert res_b["veteran_shift"] < -0.5
     assert res_b["pos_neg_age_gap"] < -5.0
-    assert res_b["verdict_label"] == "老号差评预警"
-    assert res_b["brahmin_delta"] < 0
+    assert res_b["verdict_label"] == "样本不足，仅展示统计"
+    assert res_b["brahmin_delta"] == 0
 
 
 def test_refresh_rater_insight_caching_cooldown_and_route(seeded_app, monkeypatch):
@@ -101,7 +101,7 @@ def test_refresh_rater_insight_caching_cooldown_and_route(seeded_app, monkeypatc
     # Detail page renders cached insight cleanly
     client = seeded_app.test_client()
     html = client.get("/anime/1001").get_data(as_text=True)
-    assert "Bangumi 评分用户资历透视" in html
-    assert "老用户力挺" in html
+    assert "公开评论用户注册年限分析" in html
+    assert "样本不足，仅展示统计" in html and "不修正指数" in html
     assert "好评用户（8–10 分）" in html
     assert "差评用户（1–5 分）" in html

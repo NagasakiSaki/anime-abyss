@@ -36,7 +36,7 @@ def test_public_pages_and_api_data_consistency(client):
     r_mf = client.get("/discover?preset=mainstream_flops")
     assert r_mf.status_code == 200
     mf_html = r_mf.get_data(as_text=True)
-    assert "大众粪作" in mf_html and "模拟极小众实验短片" not in mf_html
+    assert "热门低分" in mf_html and "模拟极小众实验短片" not in mf_html
 
     # Niche gems requires >=80 votes -> 1004 (35 votes) and 1005 (10 votes) are blocked from polluting
     r_ng = client.get("/discover?preset=niche_gems")
@@ -55,7 +55,7 @@ def test_public_pages_and_api_data_consistency(client):
     r_an = client.get("/analytics?mode=cohort&order=brahmin_desc&w_obscurity=60&w_score=40&w_age=0&w_dispersion=0")
     assert r_an.status_code == 200
     an_text = r_an.get_data(as_text=True)
-    assert "已自动回退至全站基准" in an_text
+    assert "已自动回退至全库基准" in an_text
 
     # Pure score weight (w_obscurity=0, w_score=100) must rank highest-scored mainstream anime #1 without truncation bias
     r_pure_score = client.get("/analytics?order=brahmin_desc&w_obscurity=0&w_score=100&w_age=0&w_dispersion=0")
@@ -123,5 +123,5 @@ def test_profile_report_and_transparent_recommender(client):
     assert "二次元成分鉴定" in rep_html
     assert "题材匹配模式" in rep_html
     assert "模拟命运之门" in rep_html  # Recommended anime 1003
-    assert "个人审美五维雷达图" in rep_html
+    assert "个人观影偏好雷达图" in rep_html
     assert "profile-status-chart" in rep_html
